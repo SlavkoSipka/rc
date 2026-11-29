@@ -123,6 +123,7 @@ export function AdminLayout() {
             <NavLink to="/admin/envelopes" className={navClass}>Koverte</NavLink>
             <NavLink to="/admin/products" className={navClass}>Proizvodi</NavLink>
             <NavLink to="/admin/labels" className={navClass}>Nalepnice</NavLink>
+            <NavLink to="/admin/najava" className={navClass}>Najava</NavLink>
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm text-gray-600">
             <span className="hidden sm:inline">{session?.user.email}</span>

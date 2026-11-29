@@ -14,6 +14,7 @@ import { CheckoutSuccessPage } from './pages/CheckoutSuccessPage';
 import { TermsAndPrivacyPage } from './pages/TermsAndPrivacyPage';
 import { ProjectPage } from './pages/ProjectPage';
 import { NotificationBanner } from './components/NotificationBanner';
+import { AnnouncementPopup } from './components/AnnouncementPopup';
 import { flushPendingOrderEmails } from './utils/orderEmail';
 import { flushPendingOrderRecords } from './utils/orderRecord';
 
@@ -41,6 +42,7 @@ function App() {
   return (
     <div className="min-h-screen bg-gray-50">
       {!location.pathname.startsWith('/admin') && <NotificationBanner />}
+      {!location.pathname.startsWith('/admin') && !location.pathname.startsWith('/checkout') && <AnnouncementPopup />}
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/product/:id" element={<ProductPage />} />
