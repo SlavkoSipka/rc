@@ -23,7 +23,7 @@ export const products: Product[] = [
       ]
   },
   {
-    image: "/images/20260917_192508.jpg",
+    image: "/images/20210415_134157.jpg",
     id: "tamiya-gearbox-reinforcement-set-silver",
     title: "Tamiya silver TA01, TA02, DF01 Aluminium gearbox reinforcement set",
     price: 32.00,
