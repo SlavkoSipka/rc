@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AdminLayout } from './AdminLayout';
 import { AdminInvoiceEditorPage } from './pages/AdminInvoiceEditorPage';
+import { AdminAnnouncementPage } from './pages/AdminAnnouncementPage';
 import { AdminEnvelopesPage } from './pages/AdminEnvelopesPage';
 import { AdminInvoicesPage } from './pages/AdminInvoicesPage';
 import { AdminLabelsPage } from './pages/AdminLabelsPage';
@@ -20,6 +21,7 @@ export default function AdminApp() {
         <Route path="products" element={<AdminProductsPage />} />
         <Route path="envelopes" element={<AdminEnvelopesPage />} />
         <Route path="labels" element={<AdminLabelsPage />} />
+        <Route path="najava" element={<AdminAnnouncementPage />} />
       </Route>
     </Routes>
   );
