@@ -13,6 +13,13 @@ export const US_SHIPPING_EUR = 30;
 export const BASE_SHIPPING_EUR = 8.50;
 export const EXTRA_ITEM_SHIPPING_EUR = 2;
 
+/** Australia: higher first-item rate, same surcharge per additional item. */
+export const AUSTRALIA_BASE_SHIPPING_EUR = 10.50;
+
+export function isAustralia(country?: string): boolean {
+  return !!country && ['australia', 'au'].includes(country.trim().toLowerCase());
+}
+
 /** Country name as stored by the checkout form. */
 export const US_COUNTRY = 'United States';
 
@@ -38,7 +45,8 @@ export function isUnitedStates(country?: string): boolean {
 export function calculateShipping(totalQuantity: number, country?: string): number {
   if (totalQuantity <= 0) return 0;
   if (isUnitedStates(country)) return US_SHIPPING_EUR;
-  return BASE_SHIPPING_EUR + Math.max(0, totalQuantity - 1) * EXTRA_ITEM_SHIPPING_EUR;
+  const base = isAustralia(country) ? AUSTRALIA_BASE_SHIPPING_EUR : BASE_SHIPPING_EUR;
+  return base + Math.max(0, totalQuantity - 1) * EXTRA_ITEM_SHIPPING_EUR;
 }
 
 const STORAGE_KEY = 'shippingCountry';
