@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { ClipboardList, ExternalLink, FileText, LogOut, LucideIcon, Mail, Megaphone, Menu, Package, PlusCircle, Tag, X } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { countOrdersWithoutInvoice } from './adminData';
@@ -20,7 +21,7 @@ function LoginForm() {
   };
 
   return (
-    <form onSubmit={submit} className="max-w-sm mx-auto mt-24 bg-white rounded-lg shadow p-6 space-y-4">
+    <form onSubmit={submit} className="max-w-sm mx-auto mt-24 admin-card p-6 space-y-4">
       <h1 className="text-xl font-bold">Admin prijava</h1>
       <label className="block">
         <span className="block text-sm text-gray-600 mb-1">Email</span>
@@ -48,7 +49,7 @@ function LoginForm() {
       <button
         type="submit"
         disabled={busy}
-        className="w-full bg-blue-600 text-white rounded py-2 font-medium hover:bg-blue-700 disabled:bg-gray-400"
+        className="w-full bg-blue-600 text-white rounded-lg py-2 font-medium hover:bg-blue-700 disabled:bg-gray-400"
       >
         {busy ? 'Prijava…' : 'Prijavi se'}
       </button>
@@ -56,8 +57,33 @@ function LoginForm() {
   );
 }
 
+interface NavItem { to: string; label: string; icon: LucideIcon; end?: boolean }
+
+const NAV: { title: string; items: NavItem[] }[] = [
+  {
+    title: 'Prodaja',
+    items: [
+      { to: '/admin/orders', label: 'Porudžbine', icon: ClipboardList },
+      { to: '/admin/invoices', label: 'Fakture', icon: FileText, end: true },
+      { to: '/admin/invoices/new', label: 'Nova faktura', icon: PlusCircle },
+      { to: '/admin/envelopes', label: 'Koverte', icon: Mail }
+    ]
+  },
+  {
+    title: 'Proizvodi',
+    items: [
+      { to: '/admin/products', label: 'Svi proizvodi', icon: Package, end: true },
+      { to: '/admin/products/new', label: 'Novi proizvod', icon: PlusCircle },
+      { to: '/admin/labels', label: 'Nalepnice', icon: Tag }
+    ]
+  },
+  { title: 'Sajt', items: [{ to: '/admin/najava', label: 'Najava', icon: Megaphone }] }
+];
+
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `px-3 py-2 rounded text-sm font-medium ${isActive ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-200'}`;
+  `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+    isActive ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+  }`;
 
 // Orders still waiting for an invoice, refreshed every minute and when the page changes
 function useNewOrdersCount(enabled: boolean) {
@@ -79,6 +105,7 @@ function useNewOrdersCount(enabled: boolean) {
 
 export function AdminLayout() {
   const { session, status } = useAdminSession();
+  const [menuOpen, setMenuOpen] = useState(false);
   const newOrders = useNewOrdersCount(status === 'admin');
 
   if (status === 'loading') {
@@ -86,15 +113,15 @@ export function AdminLayout() {
   }
   if (status === 'signed-out') {
     return (
-      <div className="min-h-screen bg-gray-100 px-4">
+      <div className="admin min-h-screen bg-slate-900 px-4 pt-px">
         <LoginForm />
       </div>
     );
   }
   if (status === 'not-admin') {
     return (
-      <div className="min-h-screen bg-gray-100 px-4">
-        <div className="max-w-md mx-auto mt-24 bg-white rounded-lg shadow p-6 space-y-4">
+      <div className="admin min-h-screen bg-slate-900 px-4 pt-px">
+        <div className="max-w-md mx-auto mt-24 admin-card p-6 space-y-4">
           <p>
             Nalog <strong>{session?.user.email}</strong> nema admin pristup.
           </p>
@@ -107,33 +134,54 @@ export function AdminLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      <header className="bg-white border-b">
-        <div className="container mx-auto px-4 py-3 flex flex-wrap items-center gap-2">
-          <span className="font-bold mr-4">Custom RC Parts · Admin</span>
-          <nav className="flex flex-wrap gap-1">
-            <NavLink to="/admin/orders" className={navClass}>
-              Porudžbine
-              {newOrders > 0 && (
-                <span className="ml-1.5 px-1.5 rounded-full bg-amber-400 text-gray-900 text-xs font-bold">{newOrders}</span>
-              )}
-            </NavLink>
-            <NavLink to="/admin/invoices" end className={navClass}>Fakture</NavLink>
-            <NavLink to="/admin/invoices/new" className={navClass}>Nova faktura</NavLink>
-            <NavLink to="/admin/envelopes" className={navClass}>Koverte</NavLink>
-            <NavLink to="/admin/products" className={navClass}>Proizvodi</NavLink>
-            <NavLink to="/admin/labels" className={navClass}>Nalepnice</NavLink>
-            <NavLink to="/admin/najava" className={navClass}>Najava</NavLink>
-          </nav>
-          <div className="ml-auto flex items-center gap-3 text-sm text-gray-600">
-            <span className="hidden sm:inline">{session?.user.email}</span>
-            <button onClick={() => supabase.auth.signOut()} className="text-blue-600 hover:underline">
-              Odjava
-            </button>
-          </div>
-        </div>
+    <div className="admin min-h-screen bg-gray-50 text-gray-900 lg:pl-56">
+      <header className="lg:hidden sticky top-0 z-40 flex items-center justify-between bg-slate-900 text-white px-4 py-3">
+        <span className="font-bold">Custom RC Parts</span>
+        <button onClick={() => setMenuOpen(true)} aria-label="Otvori meni" className="relative p-1">
+          <Menu className="w-6 h-6" />
+          {newOrders > 0 && <span className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-amber-400" />}
+        </button>
       </header>
-      <main className="container mx-auto px-4 py-6">
+      {menuOpen && <div className="lg:hidden fixed inset-0 z-40 bg-black/50" onClick={() => setMenuOpen(false)} />}
+
+      <aside className={`fixed inset-y-0 left-0 z-50 w-56 bg-slate-900 flex flex-col transition-transform lg:translate-x-0 lg:visible ${menuOpen ? 'translate-x-0' : '-translate-x-full invisible'}`}>
+        <div className="flex items-center justify-between px-5 py-5">
+          <div>
+            <p className="font-bold text-white leading-tight">Custom RC Parts</p>
+            <p className="text-xs text-slate-400">Admin panel</p>
+          </div>
+          <button onClick={() => setMenuOpen(false)} aria-label="Zatvori meni" className="lg:hidden text-slate-400 hover:text-white">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <nav className="flex-1 overflow-y-auto px-3 space-y-5" onClick={() => setMenuOpen(false)}>
+          {NAV.map((group) => (
+            <div key={group.title} className="space-y-1">
+              <p className="px-3 text-xs font-semibold uppercase tracking-wider text-slate-500">{group.title}</p>
+              {group.items.map(({ to, label, icon: Icon, end }) => (
+                <NavLink key={to} to={to} end={end} className={navClass}>
+                  <Icon className="w-4 h-4 shrink-0" />
+                  {label}
+                  {to === '/admin/orders' && newOrders > 0 && (
+                    <span className="ml-auto px-1.5 rounded-full bg-amber-400 text-gray-900 text-xs font-bold">{newOrders}</span>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="px-3 py-4 border-t border-slate-800 space-y-1">
+          <a href="/" target="_blank" rel="noopener noreferrer" className={navClass({ isActive: false })}>
+            <ExternalLink className="w-4 h-4" /> Otvori sajt
+          </a>
+          <button onClick={() => supabase.auth.signOut()} className={`w-full ${navClass({ isActive: false })}`}>
+            <LogOut className="w-4 h-4" /> Odjava
+          </button>
+          <p className="px-3 pt-1 text-xs text-slate-500 truncate" title={session?.user.email}>{session?.user.email}</p>
+        </div>
+      </aside>
+
+      <main className="max-w-[1600px] mx-auto px-4 lg:px-8 py-6">
         <Outlet />
       </main>
     </div>

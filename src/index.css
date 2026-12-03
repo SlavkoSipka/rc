@@ -1,3 +1,19 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Admin panel: one look for cards and fields on all its pages */
+@layer components {
+  .admin-card {
+    @apply bg-white rounded-xl border border-gray-200 shadow-sm;
+  }
+  .admin :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea) {
+    @apply rounded-lg border-gray-300 bg-white transition-shadow;
+  }
+  .admin :is(input, select, textarea):focus-visible {
+    @apply outline-none border-blue-500 ring-2 ring-blue-100;
+  }
+  .admin :is(button, a):focus-visible {
+    @apply outline-none ring-2 ring-blue-400 ring-offset-1;
+  }
+}

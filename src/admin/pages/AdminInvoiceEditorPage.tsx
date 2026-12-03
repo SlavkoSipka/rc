@@ -1,8 +1,6 @@
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { products as siteProducts } from '../../data/products';
-import { outletDefectProducts } from '../../data/dataOutletDefect';
-import { outletUsedProducts } from '../../data/dataOutletUsed';
+import { getCatalog, loadCatalog } from '../../lib/catalog';
 import {
   AdminOrder,
   DEMO_INVOICE_PREFIX,
@@ -43,9 +41,8 @@ import {
 import { InvoicePreview } from '../components/InvoicePreview';
 import type { InvoiceData, InvoiceLine } from '../invoice/types';
 
-const siteTitles: Record<string, string> = Object.fromEntries(
-  [...siteProducts, ...outletDefectProducts, ...outletUsedProducts].map((p) => [p.id, p.title])
-);
+// Complete once the page has loaded (it waits for loadCatalog)
+const siteTitle = (id: string): string | undefined => getCatalog().byId[id]?.title;
 
 const inputClass = 'w-full border rounded px-2 py-1 text-sm';
 
@@ -81,7 +78,7 @@ function AutoNumberField({ value, computed, onChange }: { value: number | null; 
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="bg-white rounded-lg shadow p-4 space-y-3">
+    <section className="admin-card p-4 space-y-3">
       <h2 className="font-semibold">{title}</h2>
       {children}
     </section>
@@ -149,7 +146,7 @@ function LineEditor({
             </span>
           )}
           {!fromOrder && line.productId && (
-            <span className="text-gray-500"> · {siteTitles[line.productId] ?? line.productId}</span>
+            <span className="text-gray-500"> · {siteTitle(line.productId) ?? line.productId}</span>
           )}
         </div>
         <button onClick={onRemove} className="text-sm text-red-600 hover:underline shrink-0">Ukloni</button>
@@ -239,7 +236,7 @@ function ProductPicker({
     if (words.length === 0) return [];
     return Object.values(products)
       .filter((p) => {
-        const text = `${siteTitles[p.id] ?? p.title ?? ''} ${p.merchant_product_id ?? ''}`.toLowerCase();
+        const text = `${siteTitle(p.id) ?? p.title ?? ''} ${p.merchant_product_id ?? ''}`.toLowerCase();
         return words.every((w) => text.includes(w));
       })
       .slice(0, 8);
@@ -254,7 +251,7 @@ function ProductPicker({
         className={inputClass}
       />
       {matches.length > 0 && (
-        <div className="absolute z-10 left-0 right-0 mt-1 bg-white border rounded shadow divide-y">
+        <div className="absolute z-10 left-0 right-0 mt-1 bg-white border rounded-lg shadow divide-y">
           {matches.map((p) => (
             <button
               key={p.id}
@@ -266,7 +263,7 @@ function ProductPicker({
               className="block w-full text-left px-3 py-2 text-sm hover:bg-blue-50"
             >
               <span className="font-mono text-gray-500 mr-2">{p.merchant_product_id}</span>
-              {siteTitles[p.id] ?? p.title}
+              {siteTitle(p.id) ?? p.title}
             </button>
           ))}
         </div>
@@ -292,7 +289,7 @@ export function AdminInvoiceEditorPage() {
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
-      const catalog = await fetchProductInvoiceData();
+      const [catalog] = await Promise.all([fetchProductInvoiceData(), loadCatalog()]);
       let draft: InvoiceData;
       let existingId: string | undefined;
       let loadedOrder: AdminOrder | null = null;
@@ -369,7 +366,7 @@ export function AdminInvoiceEditorPage() {
   };
 
   const addProduct = (product: ProductInvoiceData) => {
-    const line = lineFromProduct(product, { productId: product.id, title: siteTitles[product.id] ?? product.title ?? product.id });
+    const line = lineFromProduct(product, { productId: product.id, title: siteTitle(product.id) ?? product.title ?? product.id });
     update({ lines: [...invoice.lines, line] });
   };
 
@@ -454,7 +451,7 @@ export function AdminInvoiceEditorPage() {
         {order && <OrderSummary order={order} />}
 
         <Section title="Zaglavlje">
-          <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 md:grid-cols-6 xl:grid-cols-4 2xl:grid-cols-6 gap-2">
             <Field label="Serija" className="md:col-span-2">
               <input value={invoice.prefix} onChange={(e) => update({ prefix: e.target.value })} className={inputClass} />
             </Field>
@@ -535,7 +532,7 @@ export function AdminInvoiceEditorPage() {
         </Section>
 
         <Section title="Dostava, težina i kurs">
-          <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 md:grid-cols-6 xl:grid-cols-4 2xl:grid-cols-6 gap-2">
             <Field label="Dostava (EUR)">
               <NumberField value={invoice.shipping} onChange={(v) => update({ shipping: v ?? 0 })} />
             </Field>
@@ -592,7 +589,7 @@ export function AdminInvoiceEditorPage() {
           <p className="text-xs text-gray-500">Siva polja su izračunata sama i menjaju se sa stavkama. Kad upišeš svoju vrednost, polje postane žuto i više se ne menja samo; „auto“ ga vraća na izračunato.</p>
         </Section>
 
-        <details className="bg-white rounded-lg shadow p-4">
+        <details className="admin-card p-4">
           <summary className="font-semibold cursor-pointer">Podaci firme i fiksni tekstovi</summary>
           <p className="text-xs text-gray-500 mt-2">Izmene ovde se pamte i za sledeće fakture.</p>
           <div className="grid md:grid-cols-2 gap-2 mt-3">
@@ -608,7 +605,7 @@ export function AdminInvoiceEditorPage() {
           </div>
         </details>
 
-        <section className="bg-white rounded-lg shadow p-4 space-y-3 sticky bottom-2">
+        <section className="admin-card p-4 space-y-3 sticky bottom-2">
           <div className="flex flex-wrap gap-x-8 gap-y-1 text-sm">
             <span>Ukupno komada: <strong>{totals.totalPieces}</strong></span>
             <span>Neto: <strong>{formatKg(totals.netWeightKg)} kg</strong>{invoice.netWeightOverride != null && ' (ručno)'}</span>
@@ -632,7 +629,7 @@ export function AdminInvoiceEditorPage() {
           <button
             onClick={save}
             disabled={saving}
-            className="px-5 py-2 bg-blue-600 text-white rounded font-medium hover:bg-blue-700 disabled:bg-gray-400"
+            className="px-5 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:bg-gray-400"
           >
             {saving ? 'Čuvanje…' : savedId ? 'Sačuvaj izmene i preuzmi Excel' : 'Sačuvaj i preuzmi Excel'}
           </button>
@@ -641,7 +638,7 @@ export function AdminInvoiceEditorPage() {
 
       <aside className="xl:sticky xl:top-4 space-y-2">
         <h2 className="font-semibold text-sm text-gray-600">Pregled: ovako izgleda odštampano (menja se dok kucaš)</h2>
-        <div className="bg-white rounded-lg shadow p-3">
+        <div className="admin-card p-3">
           <InvoicePreview invoice={invoice} />
         </div>
       </aside>

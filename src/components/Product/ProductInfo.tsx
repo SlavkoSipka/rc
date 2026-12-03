@@ -19,6 +19,11 @@ interface ProductInfoProps {
   identifiers?: ProductIdentifiers;
 }
 
+const COLOR_SWATCHES: Record<string, string> = {
+  blue: '#2563eb', 'dark blue': '#1e3a8a', red: '#dc2626', black: '#000000', silver: '#9ca3af', white: '#ffffff',
+  gold: '#d4af37', brass: '#b5a642', orange: '#f97316', green: '#16a34a', purple: '#7e22ce', grey: '#6b7280', gray: '#6b7280'
+};
+
 export function ProductInfo({ 
   title, 
   price, 
@@ -72,13 +77,10 @@ export function ProductInfo({
             <div>
               <p className="font-medium mb-1">Color</p>
               <p className="text-gray-600 flex items-center gap-2">
-                <span className={`inline-block w-6 h-6 rounded-full shadow-sm border ${
-                  color.toLowerCase() === 'blue' ? 'bg-blue-600' :
-                  color.toLowerCase() === 'red' ? 'bg-red-600' :
-                  color.toLowerCase() === 'black' ? 'bg-black' :
-                  color.toLowerCase() === 'silver' ? 'bg-gray-400' :
-                  'bg-gray-300'
-                }`} />
+                <span
+                  className="inline-block w-6 h-6 rounded-full shadow-sm border"
+                  style={{ backgroundColor: COLOR_SWATCHES[color.toLowerCase()] ?? '#d1d5db' }}
+                />
                 {color}
               </p>
             </div>

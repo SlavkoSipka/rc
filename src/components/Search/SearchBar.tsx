@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Search, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { products } from '../../data/products';
+import { useCatalog } from '../../lib/catalog';
 import { Product } from '../../types';
 import { supabase } from '../../lib/supabase';
 import { formatPrice } from '../../utils/format';
@@ -14,6 +14,7 @@ interface SearchBarProps {
 }
 
 export function SearchBar({ value, onChange }: SearchBarProps) {
+  const { shop: products } = useCatalog();
   const [suggestions, setSuggestions] = useState<Product[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [prices, setPrices] = useState<Record<string, number>>({});
@@ -31,7 +32,7 @@ export function SearchBar({ value, onChange }: SearchBarProps) {
       setIsOpen(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, identifiers]);
+  }, [value, identifiers, products]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {

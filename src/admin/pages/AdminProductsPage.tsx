@@ -1,137 +1,107 @@
-import { ReactNode, useEffect, useMemo, useState } from 'react';
-import { products as siteProducts } from '../../data/products';
-import { outletDefectProducts } from '../../data/dataOutletDefect';
-import { outletUsedProducts } from '../../data/dataOutletUsed';
-import { supabase } from '../../lib/supabase';
-import { MERCHANT_PRODUCT_ID_TYPE } from '../../lib/productIdentifiers';
-import { ProductInvoiceData, fetchProductInvoiceData, updateProduct } from '../adminData';
+import { Download, Pencil, Plus } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { percentOff } from '../../hooks/useOldPrices';
+import { Section, useCatalog } from '../../lib/catalog';
+import { MERCHANT_PRODUCT_ID_TYPE } from '../../lib/productIdentifiers';
+import { ProductRow, fetchProductRows, updateProduct } from '../adminData';
 import { NumberField } from '../components/NumberField';
+import { Badge, Notice, PageHeader, button } from '../components/ui';
+import { quickProblem } from '../productRules';
 
-const allSiteProducts = [...siteProducts, ...outletDefectProducts, ...outletUsedProducts];
+type Filter = 'all' | 'new' | 'discount' | 'out' | 'outlet' | 'hidden' | 'incomplete';
 
-type Draft = ProductInvoiceData & { is_new: boolean; price: number | null; old_price: number | null };
-
-const FIELDS: (keyof Draft)[] = [
-  'is_new', 'price', 'old_price', 'merchant_product_id', 'manufacturer_product_id', 'standard_product_id', 'invoice_description',
-  'material', 'net_weight_kg', 'pieces_per_unit', 'country_of_origin', 'hs_code'
+const FILTERS: [Filter, string][] = [
+  ['all', 'Svi'],
+  ['new', 'New'],
+  ['discount', 'Na popustu'],
+  ['out', 'Rasprodati'],
+  ['outlet', 'Outlet'],
+  ['hidden', 'Sakriveni'],
+  ['incomplete', 'Fali za carinu']
 ];
 
-const isValidGtin = (value: string | null) => !value || /^([0-9]{8}|[0-9]{12,14})$/.test(value);
-const csvCell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-const inputClass = 'w-full border rounded px-2 py-1 text-sm';
+// Columns that can be changed right in the list
+type Quick = { price: number | null; old_price: number | null; stock: number | null; is_new: boolean };
+const quickOf = ({ price, old_price, stock, is_new }: ProductRow): Quick => ({ price, old_price, stock, is_new });
 
-function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
-  return (
-    <label className={`block ${className ?? ''}`}>
-      <span className="block text-xs text-gray-500 mb-0.5">{label}</span>
-      {children}
-    </label>
-  );
-}
+const csvCell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+
+const incomplete = (d: ProductRow) =>
+  !d.invoice_description || !d.material || d.net_weight_kg == null || !d.country_of_origin || !d.manufacturer_product_id;
+
+const SECTION_BADGE: Partial<Record<Section, string>> = { defect: 'Outlet: sa greškom', used: 'Outlet: polovno i novo' };
 
 export function AdminProductsPage() {
-  const [saved, setSaved] = useState<Record<string, Draft>>({});
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const [loading, setLoading] = useState(true);
+  const { byId, all, loaded } = useCatalog();
+  const [rows, setRows] = useState<ProductRow[] | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, Quick>>({});
   const [error, setError] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<{ id: string; text: string } | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [onlyIncomplete, setOnlyIncomplete] = useState(false);
-  const [onlyDiscounted, setOnlyDiscounted] = useState(false);
-  const [rowError, setRowError] = useState<{ id: string; text: string } | null>(null);
-
-  const load = async () => {
-    const [invoiceData, flags] = await Promise.all([
-      fetchProductInvoiceData(),
-      supabase.from('products').select('id, is_new, price, old_price')
-    ]);
-    if (flags.error) throw new Error(flags.error.message);
-    const shop: Record<string, Pick<Draft, 'is_new' | 'price' | 'old_price'>> = {};
-    (flags.data ?? []).forEach((row) => {
-      shop[row.id] = { is_new: Boolean(row.is_new), price: row.price, old_price: row.old_price };
-    });
-    const rows: Record<string, Draft> = {};
-    Object.values(invoiceData).forEach((row) => {
-      rows[row.id] = { ...row, ...(shop[row.id] ?? { is_new: false, price: null, old_price: null }) };
-    });
-    setSaved(rows);
-    setDrafts(JSON.parse(JSON.stringify(rows)));
-  };
+  const [filter, setFilter] = useState<Filter>('all');
 
   useEffect(() => {
-    load().catch((e: Error) => setError(e.message)).finally(() => setLoading(false));
+    fetchProductRows().then(setRows).catch((e: Error) => setError(e.message));
   }, []);
 
-  const sorted = useMemo(
-    () => [...allSiteProducts].sort((a, b) => a.title.localeCompare(b.title)),
-    []
-  );
+  // Same order as on the shop, products without a page on the site at the end
+  const list = useMemo(() => {
+    const order = new Map(all.map((p, i) => [p.id, i]));
+    return (rows ?? [])
+      .map((row) => {
+        const page = byId[row.id];
+        return { row, page, title: page?.title ?? row.title ?? row.id, section: page?.section ?? ('hidden' as Section) };
+      })
+      .sort((a, b) => (order.get(a.row.id) ?? Infinity) - (order.get(b.row.id) ?? Infinity) || a.title.localeCompare(b.title));
+  }, [rows, byId, all]);
 
-  const incomplete = (d: Draft | undefined) =>
-    !d || !d.invoice_description || !d.material || d.net_weight_kg == null || !d.country_of_origin || !d.manufacturer_product_id;
+  if (error) return <Notice kind="error">{error}</Notice>;
+  if (!rows || !loaded) return <p className="text-gray-500">Učitavanje proizvoda…</p>;
 
-  const visible = sorted.filter((p) => {
-    const d = drafts[p.id];
-    if (onlyIncomplete && !incomplete(d)) return false;
-    if (onlyDiscounted && saved[p.id]?.old_price == null) return false;
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    const text = `${p.title} ${d?.merchant_product_id ?? ''} ${d?.invoice_description ?? ''}`.toLowerCase();
+  type Item = (typeof list)[number];
+  const matchesFilter = ({ row, section }: Item, f: Filter) => {
+    switch (f) {
+      case 'new': return row.is_new;
+      case 'discount': return percentOff(row.old_price ?? undefined, row.price) > 0;
+      case 'out': return row.stock <= 0 && section !== 'hidden';
+      case 'outlet': return section === 'defect' || section === 'used';
+      case 'hidden': return section === 'hidden';
+      case 'incomplete': return incomplete(row);
+      default: return true;
+    }
+  };
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const visible = list.filter((item) => {
+    if (!matchesFilter(item, filter)) return false;
+    const text = `${item.title} ${item.row.merchant_product_id ?? ''} ${item.row.invoice_description ?? ''}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
 
-  const updateDraft = (id: string, changes: Partial<Draft>) =>
-    setDrafts((prev) => ({ ...prev, [id]: { ...prev[id], ...changes } }));
-
-  const isDirty = (id: string) =>
-    FIELDS.some((field) => JSON.stringify(saved[id]?.[field] ?? null) !== JSON.stringify(drafts[id]?.[field] ?? null));
-
-  const save = async (id: string) => {
-    const d = drafts[id];
-    setError(null);
+  const save = async (row: ProductRow) => {
+    const draft = drafts[row.id];
     setRowError(null);
-    if (!d.merchant_product_id?.trim() || !d.manufacturer_product_id?.trim()) {
-      setRowError({ id, text: 'M-PID i NS-PID su obavezni.' });
+    const problem = quickProblem(draft);
+    if (problem) {
+      setRowError({ id: row.id, text: problem });
       return;
     }
-    if (!isValidGtin(d.standard_product_id?.trim() || null)) {
-      setRowError({ id, text: 'EAN / GTIN mora imati 8, 12, 13 ili 14 cifara, ili ostavi prazno ako ga proizvod nema.' });
-      return;
-    }
-    // Prices are written only when changed here, so a price changed meanwhile in Supabase is kept
-    const prices: { price?: number; old_price?: number | null } = {};
-    const changedPrice = d.price !== saved[id].price;
-    const changedOld = d.old_price !== saved[id].old_price;
-    if (changedPrice || changedOld) {
-      if (d.price == null || d.price <= 0) {
-        setRowError({ id, text: 'Cena mora biti veća od nule.' });
-        return;
-      }
-      if (d.old_price != null && d.old_price <= d.price) {
-        setRowError({ id, text: 'Stara cena mora biti veća od cene. Ako nema popusta, ostavi je praznu.' });
-        return;
-      }
-      if (changedPrice) prices.price = d.price;
-      if (changedOld) prices.old_price = d.old_price;
-    }
-    setSavingId(id);
+    // Only what was changed here, so a sale or a change made meanwhile is not overwritten
+    const changes = Object.fromEntries(
+      Object.entries(draft).filter(([key, value]) => value !== row[key as keyof Quick])
+    ) as Partial<ProductRow>;
+    setSavingId(row.id);
     try {
-      await updateProduct(id, {
-        ...prices,
-        is_new: d.is_new,
-        merchant_product_id: d.merchant_product_id.trim(),
-        manufacturer_product_id: d.manufacturer_product_id.trim(),
-        standard_product_id: d.standard_product_id?.trim() || null,
-        invoice_description: d.invoice_description?.trim() || null,
-        material: d.material?.trim() || null,
-        net_weight_kg: d.net_weight_kg,
-        pieces_per_unit: Math.max(1, Math.round(d.pieces_per_unit) || 1),
-        country_of_origin: d.country_of_origin?.trim() || null,
-        hs_code: d.hs_code?.trim() || '9503.0090'
+      await updateProduct(row.id, changes);
+      setRows((prev) => prev && prev.map((r) => (r.id === row.id ? { ...r, ...changes } : r)));
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[row.id];
+        return next;
       });
-      setSaved((prev) => ({ ...prev, [id]: JSON.parse(JSON.stringify(d)) }));
     } catch (e) {
-      setRowError({ id, text: (e as Error).message });
+      setRowError({ id: row.id, text: (e as Error).message });
     } finally {
       setSavingId(null);
     }
@@ -142,15 +112,12 @@ export function AdminProductsPage() {
       'Product', 'URL', 'M-PID (C127)', 'Product ID Type', 'NS-PID (C128)', 'S-PID (C129)',
       'Invoice description', 'Material', 'Net weight kg/pc', 'Pieces per unit', 'Country of origin', 'HS code'
     ];
-    const rows = sorted.map((p) => {
-      const d = saved[p.id];
-      return [
-        p.title, `https://customrc.parts/product/${p.id}`, d?.merchant_product_id, MERCHANT_PRODUCT_ID_TYPE,
-        d?.manufacturer_product_id, d?.standard_product_id || 'NO', d?.invoice_description, d?.material,
-        d?.net_weight_kg, d?.pieces_per_unit, d?.country_of_origin, d?.hs_code
-      ];
-    });
-    const csv = [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+    const lines = list.filter((item) => item.section !== 'hidden').map(({ row: d, title }) => [
+      title, `https://customrc.parts/product/${d.id}`, d.merchant_product_id, MERCHANT_PRODUCT_ID_TYPE,
+      d.manufacturer_product_id, d.standard_product_id || 'NO', d.invoice_description, d.material,
+      d.net_weight_kg, d.pieces_per_unit, d.country_of_origin, d.hs_code
+    ]);
+    const csv = [header, ...lines].map((line) => line.map(csvCell).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
@@ -159,113 +126,91 @@ export function AdminProductsPage() {
     URL.revokeObjectURL(url);
   };
 
-  if (loading) return <p className="text-gray-500">Učitavanje proizvoda…</p>;
-
-  const incompleteCount = sorted.filter((p) => incomplete(drafts[p.id])).length;
-
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Proizvodi</h1>
-      <p className="text-gray-600 text-sm max-w-3xl">
-        Šifre za EU carinu (od 1.11.2026): <strong>M-PID</strong> je naša šifra proizvoda (Product ID Type: SKU),
-        <strong> NS-PID</strong> šifra proizvođača, <strong>EAN</strong> barkod ako postoji (prazno = "NO").
-        Opis, materijal, neto težina po komadu i komadi u pakovanju idu na izvoznu fakturu. Ako upišeš nešto
-        drugačije na samoj fakturi, to se ovde zapamti.
-      </p>
-      <p className="text-gray-600 text-sm max-w-3xl">
-        <strong>Popust:</strong> u „Stara cena“ upiši cenu pre popusta, a u „Cena“ novu cenu koju kupac plaća.
-        Kraj popusta: vrati „Cena“ i obriši „Stara cena“.
-      </p>
+    <div className="space-y-5">
+      <PageHeader title="Proizvodi" text="Cenu, popust i stanje menjaš odmah u listi. Za tekst, slike i carinu klikni „Izmeni“.">
+        <button onClick={downloadCsv} className={button.secondary}><Download className="w-4 h-4" /> CSV za carinu</button>
+        <Link to="/admin/products/new" className={button.primary}><Plus className="w-4 h-4" /> Novi proizvod</Link>
+      </PageHeader>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="admin-card p-3 space-y-3">
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Pretraga…"
-          className="border rounded px-3 py-2 text-sm w-72"
+          placeholder="Traži po nazivu ili CRC-šifri…"
+          aria-label="Pretraga proizvoda"
+          className="w-full border px-3 py-2 text-sm"
         />
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={onlyIncomplete} onChange={(e) => setOnlyIncomplete(e.target.checked)} />
-          Samo nepotpuni ({incompleteCount})
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={onlyDiscounted} onChange={(e) => setOnlyDiscounted(e.target.checked)} />
-          Samo na popustu ({sorted.filter((p) => saved[p.id]?.old_price != null).length})
-        </label>
-        <button onClick={downloadCsv} className="ml-auto px-4 py-2 bg-white border rounded hover:bg-gray-50 text-sm">
-          Preuzmi CSV (šifre i carinski podaci)
-        </button>
+        <div className="flex flex-wrap gap-1.5">
+          {FILTERS.map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setFilter(key)}
+              aria-pressed={filter === key}
+              className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${filter === key ? 'bg-slate-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+            >
+              {label} <span className="opacity-60">{list.filter((item) => matchesFilter(item, key)).length}</span>
+            </button>
+          ))}
+        </div>
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
 
-      {Object.keys(saved).length === 0 ? (
-        <p className="text-amber-700">Nema podataka iz baze. Proveri da su obe SQL migracije puštene.</p>
+      {visible.length === 0 ? (
+        <p className="text-gray-500 text-center py-10">Nema proizvoda za ovu pretragu.</p>
       ) : (
-        <div className="space-y-2">
-          {visible.map((p) => {
-            const d = drafts[p.id];
-            if (!d) return null;
+        <div className="admin-card divide-y divide-gray-100">
+          {visible.map(({ row, page, title, section }) => {
+            const saved = quickOf(row);
+            const d = drafts[row.id] ?? saved;
+            const dirty = JSON.stringify(d) !== JSON.stringify(saved);
+            const update = (changes: Partial<Quick>) => setDrafts((prev) => ({ ...prev, [row.id]: { ...d, ...changes } }));
+            const off = percentOff(d.old_price ?? undefined, d.price);
+            const editUrl = `/admin/products/${encodeURIComponent(row.id)}`;
             return (
-              <div key={p.id} className={`bg-white rounded-lg shadow p-3 space-y-2 ${incomplete(d) ? 'border-l-4 border-amber-400' : ''}`}>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-medium">{p.title}</span>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <label className="flex items-center gap-1 text-sm text-gray-600">
-                      <input type="checkbox" checked={d.is_new} onChange={(e) => updateDraft(p.id, { is_new: e.target.checked })} />
+              <div key={row.id} className="p-3">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                  <Link to={editUrl} className="flex items-center gap-3 flex-1 min-w-[16rem] group">
+                    {page?.image ? (
+                      <img src={page.image} alt="" loading="lazy" className="w-14 h-14 rounded-lg object-cover bg-gray-100 shrink-0" />
+                    ) : (
+                      <span className="w-14 h-14 rounded-lg bg-gray-100 shrink-0 grid place-items-center text-[10px] text-gray-400">nema slike</span>
+                    )}
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium group-hover:text-blue-600">{title}</span>
+                      <span className="flex flex-wrap items-center gap-1.5 mt-1">
+                        <span className="font-mono text-xs text-gray-500">{row.merchant_product_id}</span>
+                        {section === 'hidden' && <Badge color="gray">Sakriveno</Badge>}
+                        {SECTION_BADGE[section] && <Badge color="amber">{SECTION_BADGE[section]}</Badge>}
+                        {row.stock <= 0 && <Badge color="red">Rasprodato</Badge>}
+                        {off > 0 && <Badge color="red">-{off}%</Badge>}
+                        {incomplete(row) && <Badge color="amber">Fali za carinu</Badge>}
+                      </span>
+                    </span>
+                  </Link>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="w-24">
+                      <span className="block text-xs text-gray-500 mb-0.5">Cena €</span>
+                      <NumberField value={d.price} onChange={(v) => update({ price: v })} />
+                    </label>
+                    <label className="w-24">
+                      <span className="block text-xs text-gray-500 mb-0.5">Stara cena €</span>
+                      <NumberField value={d.old_price} onChange={(v) => update({ old_price: v })} placeholder="–" />
+                    </label>
+                    <label className="w-16">
+                      <span className="block text-xs text-gray-500 mb-0.5">Stanje</span>
+                      <NumberField value={d.stock} onChange={(v) => update({ stock: v })} />
+                    </label>
+                    <label className="flex items-center gap-1.5 text-sm text-gray-600 h-8 px-1">
+                      <input type="checkbox" checked={d.is_new} onChange={(e) => update({ is_new: e.target.checked })} />
                       New
                     </label>
-                    <button
-                      onClick={() => save(p.id)}
-                      disabled={!isDirty(p.id) || savingId === p.id}
-                      className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-300"
-                    >
-                      {savingId === p.id ? 'Čuvanje…' : 'Sačuvaj'}
+                    <button onClick={() => save(row)} disabled={!dirty || savingId === row.id} className={button.primary}>
+                      {savingId === row.id ? 'Čuvam…' : 'Sačuvaj'}
                     </button>
+                    <Link to={editUrl} className={button.secondary}><Pencil className="w-4 h-4" /> Izmeni</Link>
                   </div>
                 </div>
-                {rowError?.id === p.id && <p className="text-sm text-red-600">{rowError.text}</p>}
-                <div className="flex flex-wrap items-end gap-2">
-                  <Field label="Cena € (plaća kupac)" className="w-40">
-                    <NumberField value={d.price} onChange={(v) => updateDraft(p.id, { price: v })} />
-                  </Field>
-                  <Field label="Stara cena € (precrtana)" className="w-40">
-                    <NumberField value={d.old_price} onChange={(v) => updateDraft(p.id, { old_price: v })} placeholder="nema popusta" />
-                  </Field>
-                  {percentOff(d.old_price ?? undefined, d.price) > 0 && (
-                    <span className="mb-1 px-2 py-0.5 rounded bg-red-600 text-white text-xs font-bold">
-                      -{percentOff(d.old_price ?? undefined, d.price)}%
-                    </span>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 md:grid-cols-12 gap-2">
-                  <Field label="M-PID" className="md:col-span-2">
-                    <input value={d.merchant_product_id ?? ''} onChange={(e) => updateDraft(p.id, { merchant_product_id: e.target.value })} className={`${inputClass} font-mono`} />
-                  </Field>
-                  <Field label="NS-PID" className="md:col-span-2">
-                    <input value={d.manufacturer_product_id ?? ''} onChange={(e) => updateDraft(p.id, { manufacturer_product_id: e.target.value })} className={`${inputClass} font-mono`} />
-                  </Field>
-                  <Field label="EAN / GTIN" className="md:col-span-2">
-                    <input value={d.standard_product_id ?? ''} onChange={(e) => updateDraft(p.id, { standard_product_id: e.target.value })} placeholder="NO" className={`${inputClass} font-mono`} />
-                  </Field>
-                  <Field label="Opis na fakturi (EN - SR)" className="col-span-2 md:col-span-6">
-                    <input value={d.invoice_description ?? ''} onChange={(e) => updateDraft(p.id, { invoice_description: e.target.value })} className={inputClass} />
-                  </Field>
-                  <Field label="Materijal" className="col-span-2 md:col-span-4">
-                    <input value={d.material ?? ''} onChange={(e) => updateDraft(p.id, { material: e.target.value })} className={inputClass} />
-                  </Field>
-                  <Field label="Neto kg/kom" className="md:col-span-2">
-                    <NumberField value={d.net_weight_kg} onChange={(v) => updateDraft(p.id, { net_weight_kg: v })} placeholder="kg" />
-                  </Field>
-                  <Field label="Kom. u pakovanju" className="md:col-span-2">
-                    <NumberField value={d.pieces_per_unit} onChange={(v) => updateDraft(p.id, { pieces_per_unit: v ?? 1 })} />
-                  </Field>
-                  <Field label="Zemlja porekla" className="md:col-span-2">
-                    <input value={d.country_of_origin ?? ''} onChange={(e) => updateDraft(p.id, { country_of_origin: e.target.value })} className={inputClass} />
-                  </Field>
-                  <Field label="HS kod" className="md:col-span-2">
-                    <input value={d.hs_code ?? ''} onChange={(e) => updateDraft(p.id, { hs_code: e.target.value })} className={inputClass} />
-                  </Field>
-                </div>
+                {rowError?.id === row.id && <p role="alert" className="text-sm text-red-600 mt-2">{rowError.text}</p>}
               </div>
             );
           })}

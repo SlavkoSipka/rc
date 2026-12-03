@@ -20,14 +20,14 @@ export function AdminInvoicesPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Izdate fakture</h1>
-        <Link to="/admin/invoices/new" className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm">
+        <Link to="/admin/invoices/new" className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">
           Nova faktura
         </Link>
       </div>
       {invoices.length === 0 ? (
         <p className="text-gray-600">Još nema izdatih faktura.</p>
       ) : (
-        <div className="bg-white rounded-lg shadow divide-y">
+        <div className="admin-card divide-y">
           {invoices.map((invoice) => (
             <div key={invoice.id} className="flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-3">
               <Link to={`/admin/invoices/${invoice.id}`} className="font-medium text-blue-700 hover:underline w-48">

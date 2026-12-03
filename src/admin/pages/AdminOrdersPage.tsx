@@ -51,14 +51,14 @@ export function AdminOrdersPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Porudžbine sa sajta</h1>
-      <div className="bg-white rounded-lg shadow p-4 text-sm text-gray-700 space-y-1">
-        <p className="font-semibold">Kako radi</p>
+      <details className="admin-card p-4 text-sm text-gray-700 space-y-1">
+        <summary className="font-semibold cursor-pointer">Kako radi</summary>
         <p>1. Kupac plati preko PayPal-a → porudžbina se sama pojavi ovde (i stigne ti mejl kao do sada).</p>
         <p>2. Klikni porudžbinu → faktura se sama popuni: kupac, adresa, PayPal broj transakcije, stavke, šifre, kurs NBS.</p>
         <p>3. Proveri i izmeni šta hoćeš (cene, opise, težine…) → <strong>Sačuvaj i preuzmi Excel</strong>.</p>
         <p>4. Kad je paket poslat → <strong>Završeno</strong>, porudžbina prelazi u „Završene“. Porudžbinu bez fakture možeš i da obrišeš.</p>
         <p className="text-gray-500">Nove porudžbine bez fakture su označene žuto.</p>
-      </div>
+      </details>
 
       <div className="flex gap-2">
         <button onClick={() => setTab('active')} className={tabClass(tab === 'active')}>Aktivne ({active.length})</button>
@@ -73,7 +73,7 @@ export function AdminOrdersPage() {
           )}
         </p>
       ) : (
-        <div className="bg-white rounded-lg shadow divide-y">
+        <div className="admin-card divide-y">
           {shown.map((order) => {
             const invoice = order.invoices[0];
             return (

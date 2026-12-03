@@ -6,6 +6,7 @@ import { AdminEnvelopesPage } from './pages/AdminEnvelopesPage';
 import { AdminInvoicesPage } from './pages/AdminInvoicesPage';
 import { AdminLabelsPage } from './pages/AdminLabelsPage';
 import { AdminOrdersPage } from './pages/AdminOrdersPage';
+import { AdminProductEditorPage } from './pages/AdminProductEditorPage';
 import { AdminProductsPage } from './pages/AdminProductsPage';
 
 // Everything under /admin, loaded only when an admin page is opened
@@ -19,6 +20,8 @@ export default function AdminApp() {
         <Route path="invoices" element={<AdminInvoicesPage />} />
         <Route path="invoices/:invoiceId" element={<AdminInvoiceEditorPage />} />
         <Route path="products" element={<AdminProductsPage />} />
+        <Route path="products/new" element={<AdminProductEditorPage />} />
+        <Route path="products/:productId" element={<AdminProductEditorPage />} />
         <Route path="envelopes" element={<AdminEnvelopesPage />} />
         <Route path="labels" element={<AdminLabelsPage />} />
         <Route path="najava" element={<AdminAnnouncementPage />} />

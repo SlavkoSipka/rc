@@ -10,9 +10,7 @@ import { ShippingNotice } from '../components/Product/ShippingNotice';
 import { ProductReviews } from '../components/Product/ProductReviews';
 import { CartPanel } from '../components/Cart/CartPanel';
 import { useState } from 'react';
-import { products } from '../data/products';
-import { outletDefectProducts } from '../data/dataOutletDefect';
-import { outletUsedProducts } from '../data/dataOutletUsed';
+import { useCatalog } from '../lib/catalog';
 import { useProductStock } from '../hooks/useProductStock';
 import { useOldPrices } from '../hooks/useOldPrices';
 import { useDiscount } from '../contexts/DiscountContext';
@@ -21,9 +19,9 @@ import { fetchProductIdentifiers, ProductIdentifiers } from '../lib/productIdent
 export function ProductPage() {
   const { id } = useParams();
   const location = useLocation();
-  const product = products.find(p => p.id === id) || 
-                 outletDefectProducts.find(p => p.id === id) ||
-                 outletUsedProducts.find(p => p.id === id);
+  const { byId, shop, loaded } = useCatalog();
+  const found = id ? byId[id] : undefined;
+  const product = found?.section === 'hidden' ? undefined : found;
   const [isCartOpen, setIsCartOpen] = useState(false);
   const { stock, price, loading, error } = useProductStock(id ?? '');
   const { applyDiscount } = useDiscount();
@@ -42,8 +40,8 @@ export function ProductPage() {
     };
   }, [id]);
 
-  const isOutletDefect = outletDefectProducts.some(p => p.id === id);
-  const isOutletUsed = outletUsedProducts.some(p => p.id === id);
+  const isOutletDefect = product?.section === 'defect';
+  const isOutletUsed = product?.section === 'used';
   const discountPercentage = isOutletDefect ? 50 : isOutletUsed ? 30 : 0;
   const originalPrice = price ?? product?.price ?? 0;
   const discountedPrice = discountPercentage > 0 
@@ -145,8 +143,14 @@ export function ProductPage() {
         <Header />
         <div className="min-h-screen flex items-center justify-center">
           <div className="text-center">
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">Product Not Found</h1>
-            <p className="text-gray-600">The product you're looking for doesn't exist.</p>
+            {loaded ? (
+              <>
+                <h1 className="text-2xl font-bold text-gray-900 mb-2">Product Not Found</h1>
+                <p className="text-gray-600">The product you're looking for doesn't exist.</p>
+              </>
+            ) : (
+              <p className="text-gray-600">Loading…</p>
+            )}
           </div>
         </div>
         <Footer />
@@ -164,6 +168,7 @@ export function ProductPage() {
           <div className="bg-white rounded-xl shadow-sm p-6 md:p-8">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
               <ProductGallery 
+                key={product.id}
                 images={productImages}
                 title={product.title}
                 price={price ? applyDiscount(price) : originalPrice}
@@ -201,7 +206,7 @@ export function ProductPage() {
                       Error Loading Stock
                     </button>
                   ) : stock && stock > 0 ? (
-                    <AddToCartButton product={product} onCartOpen={() => setIsCartOpen(true)} />
+                    <AddToCartButton product={{ ...product, price: price ?? product.price }} onCartOpen={() => setIsCartOpen(true)} />
                   ) : (
                     <button
                       disabled
@@ -224,7 +229,7 @@ export function ProductPage() {
           <div className="mt-16">
             <SimilarProducts
               currentProductId={product.id}
-              products={products}
+              products={shop}
             />
           </div>
         </div>

@@ -2,6 +2,8 @@
 // writable only by admins (is_admin(), see migration 20261015120000_orders_invoices_admin.sql).
 
 import { supabase } from '../lib/supabase';
+import type { ProductPageRow } from '../lib/catalog';
+import { shrinkImage } from './shrinkImage';
 import type { InvoiceData, InvoiceLine, SavedInvoice } from './invoice/types';
 
 export interface AdminOrderItem {
@@ -134,13 +136,63 @@ export async function fetchProductInvoiceData(ids?: string[]): Promise<Record<st
   return result;
 }
 
-export async function updateProduct(
-  id: string,
-  changes: Partial<ProductInvoiceData> & { is_new?: boolean; price?: number; old_price?: number | null }
-) {
+// Row of the products table as the admin edits it
+export interface ProductRow extends ProductInvoiceData {
+  price: number;
+  old_price: number | null;
+  stock: number;
+  is_new: boolean;
+}
+
+export async function fetchProductRows(): Promise<ProductRow[]> {
+  const { data, error } = await supabase.from('products').select(`${PRODUCT_INVOICE_SELECT}, price, old_price, stock, is_new`);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as unknown as ProductRow[];
+}
+
+export async function updateProduct(id: string, changes: Partial<ProductRow>) {
   const { data, error } = await supabase.from('products').update(changes).eq('id', id).select('id');
   if (error) throw new Error(error.message);
   if (!data?.length) throw new Error('Nije sačuvano. Odjavi se, prijavi ponovo i probaj opet.');
+}
+
+export type ProductPageChanges = Omit<ProductPageRow, 'product_id' | 'created_at'>;
+
+const PRODUCT_MIGRATION = 'Baza nije spremna: pokreni SQL 20261203180000_product_pages.sql';
+
+// Saves the product and its page together: both or nothing. Returns the CRC code.
+export async function saveProduct(id: string, create: boolean, product: Partial<ProductRow>, page: ProductPageChanges): Promise<string> {
+  const { data, error } = await supabase.rpc('save_product', { p_id: id, p_create: create, p_product: product, p_page: page });
+  if (!error) return data as string;
+  if (error.code === 'PGRST202') throw new Error(PRODUCT_MIGRATION);
+  if (error.code === '23505') {
+    throw new Error(/products_pkey/.test(error.message)
+      ? 'Proizvod sa istim nazivom već postoji. Promeni naziv, npr. dodaj boju.'
+      : 'Ta M-PID šifra već postoji na drugom proizvodu.');
+  }
+  throw new Error(error.message);
+}
+
+export async function deleteProduct(id: string) {
+  const { error } = await supabase.rpc('delete_product', { p_id: id });
+  if (!error) return;
+  if (error.code === 'PGRST202') throw new Error(PRODUCT_MIGRATION);
+  if (error.message.includes('PRODUCT_HAS_ORDERS')) {
+    throw new Error('Ovaj proizvod je već naručivan, pa ne može da se obriše. Umesto toga izaberi „Sakriveno“.');
+  }
+  throw new Error(error.message);
+}
+
+const IMAGE_BUCKET = 'product-images';
+
+// Shrinks a photo in the browser and uploads it; returns its public address
+export async function uploadProductImage(file: File): Promise<string> {
+  const blob = await shrinkImage(file, 1600, 0.86);
+  const path = `${crypto.randomUUID()}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`;
+  const bucket = supabase.storage.from(IMAGE_BUCKET);
+  const { error } = await bucket.upload(path, blob, { contentType: blob.type, cacheControl: '31536000' });
+  if (error) throw new Error(/bucket not found/i.test(error.message) ? PRODUCT_MIGRATION : `Slika nije otpremljena: ${error.message}`);
+  return bucket.getPublicUrl(path).data.publicUrl;
 }
 
 // Remembers what was written on an invoice line as the product's default for the next invoice

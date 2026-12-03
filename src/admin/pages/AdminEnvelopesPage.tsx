@@ -123,7 +123,7 @@ export function AdminEnvelopesPage() {
           </p>
         </div>
 
-        <section className="bg-white rounded-lg shadow">
+        <section className="admin-card">
           <div className="p-3 border-b flex flex-wrap gap-3 items-center">
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Traži: broj fakture, kupac, grad…" className="flex-1 min-w-[12rem] border rounded px-3 py-1.5 text-sm" />
             {!showAll && !query && invoices.length > 25 && (
@@ -164,7 +164,7 @@ export function AdminEnvelopesPage() {
               const set = (key: PerShipment, text: string) =>
                 setOverrides((prev) => ({ ...prev, [id]: { ...prev[id], [key]: text } }));
               return (
-                <details key={id} open className="bg-white rounded-lg shadow px-3 py-2">
+                <details key={id} open className="admin-card px-3 py-2">
                   <summary className="cursor-pointer text-sm flex flex-wrap gap-x-4">
                     <span className="font-bold text-blue-700">{index + 1}.</span>
                     <span className="font-medium">{invoiceNumberText(byId[id])}</span>
@@ -211,7 +211,7 @@ export function AdminEnvelopesPage() {
           </section>
         )}
 
-        <section className="bg-white rounded-lg shadow p-4 space-y-3">
+        <section className="admin-card p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm">Tabak u štampaču: prvo slobodno mesto</span>
             {STRIP_NAMES.map((name, i) => (
@@ -227,7 +227,7 @@ export function AdminEnvelopesPage() {
           </p>
           {message && <p className="text-sm text-green-800">{message}</p>}
           <button type="button" onClick={print} disabled={shipments.length === 0}
-            className="px-5 py-2 bg-blue-600 text-white rounded font-medium hover:bg-blue-700 disabled:bg-gray-300">
+            className="px-5 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:bg-gray-300">
             {shipments.length === 0 ? 'Štikliraj bar jednu fakturu' : `Štampaj ${shipments.length} kov. (${sheets} ${sheets === 1 ? 'tabak' : 'tabaka'})`}
           </button>
           <p className="text-xs text-gray-500">
@@ -235,7 +235,7 @@ export function AdminEnvelopesPage() {
           </p>
         </section>
 
-        <details className="bg-white rounded-lg shadow p-4">
+        <details className="admin-card p-4">
           <summary className="font-semibold cursor-pointer">Stalni podaci (pošiljalac, vrsta pošiljke, tarifni broj…)</summary>
           <div className="grid sm:grid-cols-2 gap-3 mt-3">
             <label className="block sm:row-span-2">

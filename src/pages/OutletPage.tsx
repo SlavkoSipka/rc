@@ -4,14 +4,14 @@ import { ProductCard } from '../components/ProductCard';
 import { useState } from 'react';
 import { ListFilter } from 'lucide-react';
 import { Pagination } from '../components/Pagination';
-import { outletDefectProducts } from '../data/dataOutletDefect';
-import { outletUsedProducts } from '../data/dataOutletUsed';
+import { useCatalog } from '../lib/catalog';
 
 const PRODUCTS_PER_PAGE = 24;
 
 type Section = 'defects' | 'regular';
 
 export function OutletPage() {
+  const { defect, used } = useCatalog();
   const [sortOption, setSortOption] = useState<'relevance' | 'price-asc' | 'price-desc'>('relevance');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -24,8 +24,8 @@ export function OutletPage() {
   };
 
   const currentProducts = activeSection === 'defects' 
-    ? outletDefectProducts 
-    : outletUsedProducts;
+    ? defect 
+    : used;
   
   const sortedProducts = currentProducts;
 
@@ -136,8 +136,6 @@ export function OutletPage() {
               <ProductCard
                 key={product.id}
                 {...product}
-                preloadedPrice={product.price}
-                preloadedStock={product.stock}
               />
             ))}
           </div>

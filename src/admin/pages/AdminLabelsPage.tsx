@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { products as siteProducts } from '../../data/products';
-import { outletDefectProducts } from '../../data/dataOutletDefect';
-import { outletUsedProducts } from '../../data/dataOutletUsed';
+import { getCatalog, loadCatalog } from '../../lib/catalog';
 import { ProductInvoiceData, fetchProductInvoiceData } from '../adminData';
 import { NumberField } from '../components/NumberField';
 import { isCode128Encodable } from '../labels/code128';
@@ -21,10 +19,10 @@ import {
 } from '../labels/partLabel';
 import { todayIso } from '../invoice/invoiceLogic';
 
-const allSiteProducts = [...siteProducts, ...outletDefectProducts, ...outletUsedProducts];
-const siteById = Object.fromEntries(allSiteProducts.map((p) => [p.id, p]));
+// Complete once the page has loaded (it waits for loadCatalog)
+const siteProduct = (id: string) => getCatalog().byId[id];
 // Used or damaged single pieces: no stock of labels needed for those
-const outletIds = new Set([...outletDefectProducts, ...outletUsedProducts].map((p) => p.id));
+const isOutlet = (id: string) => ['defect', 'used'].includes(siteProduct(id)?.section);
 
 function downloadBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
@@ -88,7 +86,7 @@ function fitsModels(title: string) {
 
 // "Hinge pin brace - Spona vešanja" + Silver -> "Hinge pin brace · Silver", and the models it fits
 function defaultTexts(product: ProductInvoiceData) {
-  const site = siteById[product.id];
+  const site = siteProduct(product.id);
   const title = site?.title ?? product.title ?? product.id;
   const english = product.invoice_description?.split(' - ')[0]?.trim();
   return english
@@ -124,8 +122,8 @@ export function AdminLabelsPage() {
   const [handSkip, setHandSkip] = useState(readHandNext);
 
   useEffect(() => {
-    fetchProductInvoiceData()
-      .then(setProducts)
+    Promise.all([fetchProductInvoiceData(), loadCatalog()])
+      .then(([rows]) => setProducts(rows))
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
@@ -135,7 +133,7 @@ export function AdminLabelsPage() {
     if (words.length === 0) return [];
     return Object.values(products)
       .filter((p) => {
-        const text = `${siteById[p.id]?.title ?? p.title ?? ''} ${p.merchant_product_id ?? ''}`.toLowerCase();
+        const text = `${siteProduct(p.id)?.title ?? p.title ?? ''} ${p.merchant_product_id ?? ''}`.toLowerCase();
         return words.every((w) => text.includes(w));
       })
       .sort((a, b) => (a.merchant_product_id ?? '').localeCompare(b.merchant_product_id ?? ''))
@@ -217,7 +215,7 @@ export function AdminLabelsPage() {
           className="w-full border rounded px-3 py-2 text-sm"
         />
         {matches.length > 0 && (
-          <div className="absolute z-10 left-0 right-0 mt-1 bg-white border rounded shadow divide-y">
+          <div className="absolute z-10 left-0 right-0 mt-1 bg-white border rounded-lg shadow divide-y">
             {matches.map((p) => {
               const code = p.merchant_product_id?.trim();
               const usable = Boolean(code && isCode128Encodable(code));
@@ -233,7 +231,7 @@ export function AdminLabelsPage() {
                   className="block w-full text-left px-3 py-2 text-sm hover:bg-blue-50 disabled:text-gray-400 disabled:hover:bg-white"
                 >
                   <span className="font-mono text-gray-500 mr-2">{code || 'nema šifre'}</span>
-                  {siteById[p.id]?.title ?? p.title ?? p.id}
+                  {siteProduct(p.id)?.title ?? p.title ?? p.id}
                 </button>
               );
             })}
@@ -246,11 +244,11 @@ export function AdminLabelsPage() {
       ) : (
         <div className="space-y-3">
           {rows.map((row, index) => (
-            <div key={row.productId} className="bg-white rounded-lg shadow p-3 space-y-2">
+            <div key={row.productId} className="admin-card p-3 space-y-2">
               <div className="flex items-center justify-between gap-3 text-sm">
                 <span>
                   <span className="font-mono font-semibold mr-2">{row.code}</span>
-                  <span className="text-gray-500">{siteById[row.productId]?.title ?? row.productId}</span>
+                  <span className="text-gray-500">{siteProduct(row.productId)?.title ?? row.productId}</span>
                 </span>
                 <button onClick={() => setRows(rows.filter((_, i) => i !== index))} className="text-red-600 hover:underline shrink-0">
                   Ukloni
@@ -279,9 +277,9 @@ export function AdminLabelsPage() {
             </div>
           ))}
 
-          <div className="bg-white rounded-lg shadow p-4 space-y-3">
+          <div className="admin-card p-4 space-y-3">
             <div className="flex flex-wrap items-end gap-4">
-              <button onClick={downloadHand} className="px-5 py-2 bg-blue-600 text-white rounded font-medium hover:bg-blue-700">
+              <button onClick={downloadHand} className="px-5 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700">
                 A4 za svoj štampač ({total} kom., {handPages} {handPages === 1 ? 'tabak' : 'tabaka'})
               </button>
               <label className="block w-56">
@@ -296,7 +294,7 @@ export function AdminLabelsPage() {
               redovima, admin pamti odakle da nastavi.
             </p>
             <div className="flex items-center gap-4 pt-1 border-t">
-              <button onClick={download} className="px-4 py-2 bg-white border rounded font-medium hover:bg-gray-50">
+              <button onClick={download} className="px-4 py-2 bg-white border rounded-lg font-medium hover:bg-gray-50">
                 PDF za štampač sa rolnom ({total} kom.)
               </button>
               <button onClick={() => setRows([])} className="text-sm text-gray-600 hover:underline">Očisti sve</button>
@@ -319,7 +317,7 @@ function PrintShopSheets({ products }: { products: Record<string, ProductInvoice
   const chosen = useMemo(
     () =>
       Object.values(products)
-        .filter((p) => siteById[p.id] && (withOutlet || !outletIds.has(p.id)))
+        .filter((p) => (siteProduct(p.id)?.section ?? 'hidden') !== 'hidden' && (withOutlet || !isOutlet(p.id)))
         .filter((p) => {
           const code = p.merchant_product_id?.trim();
           return Boolean(code && isCode128Encodable(code));
@@ -344,7 +342,7 @@ function PrintShopSheets({ products }: { products: Record<string, ProductInvoice
   };
 
   return (
-    <section className="bg-white rounded-lg shadow p-4 space-y-3">
+    <section className="admin-card p-4 space-y-3">
       <h2 className="text-lg font-semibold">Tabaci za štampariju (svi proizvodi)</h2>
       <div className="flex flex-wrap items-end gap-4 text-sm">
         <label className="block w-36">
@@ -375,13 +373,13 @@ function PrintShopSheets({ products }: { products: Record<string, ProductInvoice
         {layout.cols} × {layout.rows}).
       </p>
       <div className="flex flex-wrap gap-2">
-        <button onClick={() => download('print')} disabled={total === 0} className="px-4 py-2 bg-blue-600 text-white rounded font-medium hover:bg-blue-700 disabled:bg-gray-300">
+        <button onClick={() => download('print')} disabled={total === 0} className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:bg-gray-300">
           1. PDF za štampu
         </button>
-        <button onClick={() => download('cut')} disabled={total === 0} className="px-4 py-2 bg-white border rounded font-medium hover:bg-gray-50 disabled:text-gray-400">
+        <button onClick={() => download('cut')} disabled={total === 0} className="px-4 py-2 bg-white border rounded-lg font-medium hover:bg-gray-50 disabled:text-gray-400">
           2. Linije za sečenje
         </button>
-        <button onClick={() => download('preview')} disabled={total === 0} className="px-4 py-2 bg-white border rounded font-medium hover:bg-gray-50 disabled:text-gray-400">
+        <button onClick={() => download('preview')} disabled={total === 0} className="px-4 py-2 bg-white border rounded-lg font-medium hover:bg-gray-50 disabled:text-gray-400">
           3. Pregled (oba zajedno)
         </button>
       </div>

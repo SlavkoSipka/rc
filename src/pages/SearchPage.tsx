@@ -5,7 +5,7 @@ import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { ProductCard } from '../components/ProductCard';
 import { Pagination } from '../components/Pagination'; 
-import { products } from '../data/products';
+import { useCatalog } from '../lib/catalog';
 import { supabase } from '../lib/supabase';
 import { loadProductIdentifiers, searchProducts } from '../lib/productSearch';
 import type { ProductIdentifiers } from '../lib/productIdentifiers';
@@ -15,6 +15,7 @@ const PRODUCTS_PER_PAGE = 25;
 type SortOption = 'relevance' | 'cheaper' | 'expensive' | 'popular';
 
 export function SearchPage() {
+  const { shop: products } = useCatalog();
   const [searchParams] = useSearchParams();
   const [sortOption, setSortOption] = useState<SortOption>('relevance');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -75,7 +76,7 @@ export function SearchPage() {
           return 0; // zadržava originalni redosled filtriranja
       }
     });
-  }, [query, sortOption, productData, identifiers]);
+  }, [products, query, sortOption, productData, identifiers]);
 
   const totalPages = Math.ceil(searchResults.length / PRODUCTS_PER_PAGE);
   const startIndex = (currentPage - 1) * PRODUCTS_PER_PAGE;

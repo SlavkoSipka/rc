@@ -5,9 +5,7 @@ import { Hero } from '../components/Hero';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { Pagination } from '../components/Pagination';
-import { products } from '../data/products'; 
-import { outletDefectProducts } from '../data/dataOutletDefect';
-import { outletUsedProducts } from '../data/dataOutletUsed';
+import { useCatalog } from '../lib/catalog';
 import { percentOff, useOldPrices } from '../hooks/useOldPrices';
 import { supabase } from '../lib/supabase';
 
@@ -15,11 +13,8 @@ type SortOption = 'relevance' | 'cheaper' | 'expensive' | 'popular';
 
 const PRODUCTS_PER_PAGE = 25;
 
-// Stabilni redosled za 'relevance' sort - računa se jednom
-const stableOrder = products.map((p, i) => ({ id: p.id, order: i }));
-const stableOrderMap = Object.fromEntries(stableOrder.map(o => [o.id, o.order]));
-
 export function HomePage() {
+  const { shop: products, visible } = useCatalog();
   const [sortOption, setSortOption] = useState<SortOption>('relevance');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -62,7 +57,7 @@ export function HomePage() {
   const sortedProducts = useMemo(() => {
     // Filtriraj duplikate
     const filtered = products.filter(product => 
-      !product.id.includes('tamiya-trf201-211-201xmw') ||
+      !product.fromData || !product.id.includes('tamiya-trf201-211-201xmw') ||
       (!product.id.includes('silver') && !product.id.includes('blue'))
     );
 
@@ -78,11 +73,10 @@ export function HomePage() {
         case 'popular':
           return bPrice - aPrice;
         default:
-          // Stabilan redosled baziran na originalnom poretku - bez Math.random()
-          return (stableOrderMap[a.id] ?? 0) - (stableOrderMap[b.id] ?? 0);
+          return 0; // redosled iz kataloga
       }
     });
-  }, [sortOption, productData]);
+  }, [products, sortOption, productData]);
 
   const totalPages = Math.ceil(sortedProducts.length / PRODUCTS_PER_PAGE);
   const startIndex = (currentPage - 1) * PRODUCTS_PER_PAGE;
@@ -90,14 +84,12 @@ export function HomePage() {
 
   const newProducts = useMemo(() => {
     return products.filter((p) => productData[p.id]?.is_new);
-  }, [productData]);
+  }, [products, productData]);
 
   // Na popustu: old_price u Supabase je veca od price
   const discountedProducts = useMemo(() => {
-    return [...products, ...outletDefectProducts, ...outletUsedProducts].filter((p, i, all) =>
-      percentOff(oldPrices[p.id], productData[p.id]?.price) > 0 && all.findIndex((q) => q.id === p.id) === i
-    );
-  }, [productData, oldPrices]);
+    return visible.filter((p) => percentOff(oldPrices[p.id], productData[p.id]?.price) > 0);
+  }, [visible, productData, oldPrices]);
 
   return (
     <>

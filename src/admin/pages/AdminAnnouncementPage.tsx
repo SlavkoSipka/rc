@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState } from 'react';
-import { products as siteProducts } from '../../data/products';
+import { useCatalog } from '../../lib/catalog';
 import { AnnouncementCard } from '../../components/AnnouncementPopup';
 import {
   Announcement, EMPTY_ANNOUNCEMENT, fetchAnnouncement, isAnnouncementLive, saveAnnouncement
@@ -42,6 +42,7 @@ function resizeImage(file: File): Promise<string> {
 }
 
 export function AdminAnnouncementPage() {
+  const { visible: siteProducts } = useCatalog();
   const [saved, setSaved] = useState<Announcement | null>(null);
   const [draft, setDraft] = useState<Announcement>(EMPTY_ANNOUNCEMENT);
   const [loading, setLoading] = useState(true);
@@ -132,7 +133,7 @@ export function AdminAnnouncementPage() {
       {error && <p className="mb-4 px-3 py-2 rounded bg-red-100 text-red-800 text-sm">{error}</p>}
       {message && <p className="mb-4 px-3 py-2 rounded bg-green-100 text-green-800 text-sm">{message}</p>}
 
-      <div className="bg-white rounded-lg shadow p-5 space-y-4">
+      <div className="admin-card p-5 space-y-4">
         <label className="flex items-center gap-2 font-medium">
           <input type="checkbox" className="w-4 h-4" checked={draft.active} onChange={(e) => set('active', e.target.checked)} />
           Uključi najavu na sajtu
@@ -199,7 +200,7 @@ export function AdminAnnouncementPage() {
           <button
             type="button"
             onClick={() => setPreview(true)}
-            className="px-4 py-2 rounded border border-gray-300 hover:bg-gray-50 text-sm font-medium"
+            className="px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 text-sm font-medium"
           >
             Pregled
           </button>
@@ -207,7 +208,7 @@ export function AdminAnnouncementPage() {
             type="button"
             disabled={saving || !changed}
             onClick={() => save()}
-            className="px-4 py-2 rounded bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium"
+            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium"
           >
             {saving ? 'Čuvam…' : 'Sačuvaj'}
           </button>
@@ -216,7 +217,7 @@ export function AdminAnnouncementPage() {
               type="button"
               disabled={saving}
               onClick={() => save({ ...draft, active: false })}
-              className="px-4 py-2 rounded border border-red-300 text-red-700 hover:bg-red-50 text-sm font-medium"
+              className="px-4 py-2 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 text-sm font-medium"
             >
               Isključi odmah
             </button>
