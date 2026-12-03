@@ -5,14 +5,15 @@ import { outletUsedProducts } from '../../data/dataOutletUsed';
 import { supabase } from '../../lib/supabase';
 import { MERCHANT_PRODUCT_ID_TYPE } from '../../lib/productIdentifiers';
 import { ProductInvoiceData, fetchProductInvoiceData, updateProduct } from '../adminData';
+import { percentOff } from '../../hooks/useOldPrices';
 import { NumberField } from '../components/NumberField';
 
 const allSiteProducts = [...siteProducts, ...outletDefectProducts, ...outletUsedProducts];
 
-type Draft = ProductInvoiceData & { is_new: boolean };
+type Draft = ProductInvoiceData & { is_new: boolean; price: number | null; old_price: number | null };
 
 const FIELDS: (keyof Draft)[] = [
-  'is_new', 'merchant_product_id', 'manufacturer_product_id', 'standard_product_id', 'invoice_description',
+  'is_new', 'price', 'old_price', 'merchant_product_id', 'manufacturer_product_id', 'standard_product_id', 'invoice_description',
   'material', 'net_weight_kg', 'pieces_per_unit', 'country_of_origin', 'hs_code'
 ];
 
@@ -37,20 +38,22 @@ export function AdminProductsPage() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [onlyIncomplete, setOnlyIncomplete] = useState(false);
+  const [onlyDiscounted, setOnlyDiscounted] = useState(false);
+  const [rowError, setRowError] = useState<{ id: string; text: string } | null>(null);
 
   const load = async () => {
     const [invoiceData, flags] = await Promise.all([
       fetchProductInvoiceData(),
-      supabase.from('products').select('id, is_new')
+      supabase.from('products').select('id, is_new, price, old_price')
     ]);
     if (flags.error) throw new Error(flags.error.message);
-    const isNew: Record<string, boolean> = {};
-    (flags.data ?? []).forEach((row: { id: string; is_new: boolean | null }) => {
-      isNew[row.id] = Boolean(row.is_new);
+    const shop: Record<string, Pick<Draft, 'is_new' | 'price' | 'old_price'>> = {};
+    (flags.data ?? []).forEach((row) => {
+      shop[row.id] = { is_new: Boolean(row.is_new), price: row.price, old_price: row.old_price };
     });
     const rows: Record<string, Draft> = {};
     Object.values(invoiceData).forEach((row) => {
-      rows[row.id] = { ...row, is_new: isNew[row.id] ?? false };
+      rows[row.id] = { ...row, ...(shop[row.id] ?? { is_new: false, price: null, old_price: null }) };
     });
     setSaved(rows);
     setDrafts(JSON.parse(JSON.stringify(rows)));
@@ -71,6 +74,7 @@ export function AdminProductsPage() {
   const visible = sorted.filter((p) => {
     const d = drafts[p.id];
     if (onlyIncomplete && !incomplete(d)) return false;
+    if (onlyDiscounted && saved[p.id]?.old_price == null) return false;
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const text = `${p.title} ${d?.merchant_product_id ?? ''} ${d?.invoice_description ?? ''}`.toLowerCase();
     return words.every((w) => text.includes(w));
@@ -85,17 +89,35 @@ export function AdminProductsPage() {
   const save = async (id: string) => {
     const d = drafts[id];
     setError(null);
+    setRowError(null);
     if (!d.merchant_product_id?.trim() || !d.manufacturer_product_id?.trim()) {
-      setError('M-PID i NS-PID su obavezni.');
+      setRowError({ id, text: 'M-PID i NS-PID su obavezni.' });
       return;
     }
     if (!isValidGtin(d.standard_product_id?.trim() || null)) {
-      setError('EAN / GTIN mora imati 8, 12, 13 ili 14 cifara, ili ostavi prazno ako ga proizvod nema.');
+      setRowError({ id, text: 'EAN / GTIN mora imati 8, 12, 13 ili 14 cifara, ili ostavi prazno ako ga proizvod nema.' });
       return;
+    }
+    // Prices are written only when changed here, so a price changed meanwhile in Supabase is kept
+    const prices: { price?: number; old_price?: number | null } = {};
+    const changedPrice = d.price !== saved[id].price;
+    const changedOld = d.old_price !== saved[id].old_price;
+    if (changedPrice || changedOld) {
+      if (d.price == null || d.price <= 0) {
+        setRowError({ id, text: 'Cena mora biti veća od nule.' });
+        return;
+      }
+      if (d.old_price != null && d.old_price <= d.price) {
+        setRowError({ id, text: 'Stara cena mora biti veća od cene. Ako nema popusta, ostavi je praznu.' });
+        return;
+      }
+      if (changedPrice) prices.price = d.price;
+      if (changedOld) prices.old_price = d.old_price;
     }
     setSavingId(id);
     try {
       await updateProduct(id, {
+        ...prices,
         is_new: d.is_new,
         merchant_product_id: d.merchant_product_id.trim(),
         manufacturer_product_id: d.manufacturer_product_id.trim(),
@@ -109,7 +131,7 @@ export function AdminProductsPage() {
       });
       setSaved((prev) => ({ ...prev, [id]: JSON.parse(JSON.stringify(d)) }));
     } catch (e) {
-      setError((e as Error).message);
+      setRowError({ id, text: (e as Error).message });
     } finally {
       setSavingId(null);
     }
@@ -150,6 +172,10 @@ export function AdminProductsPage() {
         Opis, materijal, neto težina po komadu i komadi u pakovanju idu na izvoznu fakturu. Ako upišeš nešto
         drugačije na samoj fakturi, to se ovde zapamti.
       </p>
+      <p className="text-gray-600 text-sm max-w-3xl">
+        <strong>Popust:</strong> u „Stara cena“ upiši cenu pre popusta, a u „Cena“ novu cenu koju kupac plaća.
+        Kraj popusta: vrati „Cena“ i obriši „Stara cena“.
+      </p>
 
       <div className="flex flex-wrap items-center gap-3">
         <input
@@ -161,6 +187,10 @@ export function AdminProductsPage() {
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={onlyIncomplete} onChange={(e) => setOnlyIncomplete(e.target.checked)} />
           Samo nepotpuni ({incompleteCount})
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={onlyDiscounted} onChange={(e) => setOnlyDiscounted(e.target.checked)} />
+          Samo na popustu ({sorted.filter((p) => saved[p.id]?.old_price != null).length})
         </label>
         <button onClick={downloadCsv} className="ml-auto px-4 py-2 bg-white border rounded hover:bg-gray-50 text-sm">
           Preuzmi CSV (šifre i carinski podaci)
@@ -192,6 +222,20 @@ export function AdminProductsPage() {
                       {savingId === p.id ? 'Čuvanje…' : 'Sačuvaj'}
                     </button>
                   </div>
+                </div>
+                {rowError?.id === p.id && <p className="text-sm text-red-600">{rowError.text}</p>}
+                <div className="flex flex-wrap items-end gap-2">
+                  <Field label="Cena € (plaća kupac)" className="w-40">
+                    <NumberField value={d.price} onChange={(v) => updateDraft(p.id, { price: v })} />
+                  </Field>
+                  <Field label="Stara cena € (precrtana)" className="w-40">
+                    <NumberField value={d.old_price} onChange={(v) => updateDraft(p.id, { old_price: v })} placeholder="nema popusta" />
+                  </Field>
+                  {percentOff(d.old_price ?? undefined, d.price) > 0 && (
+                    <span className="mb-1 px-2 py-0.5 rounded bg-red-600 text-white text-xs font-bold">
+                      -{percentOff(d.old_price ?? undefined, d.price)}%
+                    </span>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-12 gap-2">
                   <Field label="M-PID" className="md:col-span-2">

@@ -134,9 +134,13 @@ export async function fetchProductInvoiceData(ids?: string[]): Promise<Record<st
   return result;
 }
 
-export async function updateProduct(id: string, changes: Partial<ProductInvoiceData> & { is_new?: boolean }) {
-  const { error } = await supabase.from('products').update(changes).eq('id', id);
+export async function updateProduct(
+  id: string,
+  changes: Partial<ProductInvoiceData> & { is_new?: boolean; price?: number; old_price?: number | null }
+) {
+  const { data, error } = await supabase.from('products').update(changes).eq('id', id).select('id');
   if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error('Nije sačuvano. Odjavi se, prijavi ponovo i probaj opet.');
 }
 
 // Remembers what was written on an invoice line as the product's default for the next invoice
