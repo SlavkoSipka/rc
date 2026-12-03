@@ -1,5 +1,6 @@
 import { Package, Truck, Barcode } from 'lucide-react';
 import type { ProductIdentifiers } from '../../lib/productIdentifiers';
+import { percentOff } from '../../hooks/useOldPrices';
 import { formatPrice } from '../../utils/format';
 import { useDiscount } from '../../contexts/DiscountContext';
 
@@ -8,6 +9,7 @@ interface ProductInfoProps {
   price: number;
   originalPrice?: number;
   discountPercentage?: number;
+  oldPrice?: number; // price before the discount (products.old_price)
   color?: string;
   description?: string;
   condition?: string;
@@ -22,6 +24,7 @@ export function ProductInfo({
   price, 
   originalPrice, 
   discountPercentage,
+  oldPrice,
   color, 
   description, 
   condition = 'New', 
@@ -32,6 +35,8 @@ export function ProductInfo({
 }: ProductInfoProps) {
   const { applyDiscount } = useDiscount();
   const discountedPrice = applyDiscount(price);
+  const shownPrice = originalPrice || price;
+  const off = percentOff(oldPrice, shownPrice);
 
   return (
     <div className="space-y-6">
@@ -39,8 +44,16 @@ export function ProductInfo({
       
       <div className="flex items-baseline gap-4">
         <div className="flex flex-col">
-          <span className="text-3xl font-bold text-blue-600">
-            €{formatPrice(originalPrice || price)}
+          <span className="flex flex-wrap items-baseline gap-x-3">
+            <span className={`text-3xl font-bold ${off > 0 ? 'text-red-600' : 'text-blue-600'}`}>
+              €{formatPrice(shownPrice)}
+            </span>
+            {off > 0 && oldPrice && (
+              <>
+                <del className="text-xl text-gray-500">€{formatPrice(oldPrice)}</del>
+                <span className="px-2 py-1 rounded-lg bg-red-600 text-white text-sm font-bold">-{off}%</span>
+              </>
+            )}
           </span>
         </div>
         <span className="text-sm text-gray-500">+ shipping from €8.50</span>

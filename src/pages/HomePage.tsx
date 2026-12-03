@@ -6,6 +6,9 @@ import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { Pagination } from '../components/Pagination';
 import { products } from '../data/products'; 
+import { outletDefectProducts } from '../data/dataOutletDefect';
+import { outletUsedProducts } from '../data/dataOutletUsed';
+import { percentOff, useOldPrices } from '../hooks/useOldPrices';
 import { supabase } from '../lib/supabase';
 
 type SortOption = 'relevance' | 'cheaper' | 'expensive' | 'popular';
@@ -48,6 +51,8 @@ export function HomePage() {
     fetchAllProductData();
   }, []);
 
+  const oldPrices = useOldPrices();
+
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
     productsRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -87,6 +92,13 @@ export function HomePage() {
     return products.filter((p) => productData[p.id]?.is_new);
   }, [productData]);
 
+  // Na popustu: old_price u Supabase je veca od price
+  const discountedProducts = useMemo(() => {
+    return [...products, ...outletDefectProducts, ...outletUsedProducts].filter((p, i, all) =>
+      percentOff(oldPrices[p.id], productData[p.id]?.price) > 0 && all.findIndex((q) => q.id === p.id) === i
+    );
+  }, [productData, oldPrices]);
+
   return (
     <>
       <Header />
@@ -111,6 +123,24 @@ export function HomePage() {
         </section>
       )}
       
+      {discountedProducts.length > 0 && (
+        <section className="py-12 bg-white border-b border-gray-100">
+          <div className="container mx-auto px-4">
+            <h2 className="text-2xl font-bold mb-8">Items on Discount</h2>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+              {discountedProducts.map((product) => (
+                <ProductCard
+                  key={`discount-${product.id}`}
+                  {...product}
+                  preloadedPrice={productData[product.id]?.price}
+                  preloadedStock={productData[product.id]?.stock}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Featured Products */}
       <section className="py-12 bg-blue-50">
         <div ref={productsRef} className="container mx-auto px-4">

@@ -14,6 +14,7 @@ import { products } from '../data/products';
 import { outletDefectProducts } from '../data/dataOutletDefect';
 import { outletUsedProducts } from '../data/dataOutletUsed';
 import { useProductStock } from '../hooks/useProductStock';
+import { useOldPrices } from '../hooks/useOldPrices';
 import { useDiscount } from '../contexts/DiscountContext';
 import { fetchProductIdentifiers, ProductIdentifiers } from '../lib/productIdentifiers';
 
@@ -26,6 +27,7 @@ export function ProductPage() {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const { stock, price, loading, error } = useProductStock(id ?? '');
   const { applyDiscount } = useDiscount();
+  const oldPrices = useOldPrices();
   const [identifiers, setIdentifiers] = useState<ProductIdentifiers | undefined>();
 
   useEffect(() => {
@@ -173,6 +175,7 @@ export function ProductPage() {
                  price={price ? applyDiscount(price) : (product.price ? applyDiscount(product.price) : 0)}
                   originalPrice={discountPercentage > 0 ? originalPrice : undefined}
                   discountPercentage={discountPercentage}
+                  oldPrice={oldPrices[product.id]}
                   color={product.color}
                   description={product.description}
                   condition={product.condition}
