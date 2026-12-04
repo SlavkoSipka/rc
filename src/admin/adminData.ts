@@ -42,6 +42,9 @@ export interface AdminOrder {
   shipping: number;
   total: number;
   notes: string | null;
+  tracking_number?: string | null;   // migration 20261206120000
+  tracking_carrier?: string | null;
+  tracking_sent_at?: string | null;
   archived?: boolean;          // finished, shown under "Završene" (column from migration 20261123120000)
   order_items: AdminOrderItem[];
   invoices: { id: string; prefix: string; number: number; year: number }[];

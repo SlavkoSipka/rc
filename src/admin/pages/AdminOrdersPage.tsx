@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { AdminOrder, deleteOrder, fetchOrders, isDemoOrder, setOrderArchived } from '../adminData';
 import { invoiceNumberText } from '../invoice/invoiceLogic';
 import { supabase } from '../../lib/supabase';
+import { TrackingDialog } from '../components/TrackingDialog';
+import { CARRIERS } from '../tracking';
 
 const formatDateTime = (iso: string) =>
   new Date(iso).toLocaleString('sr-RS', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -14,6 +16,7 @@ export function AdminOrdersPage() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [tab, setTab] = useState<'active' | 'done'>('active');
+  const [trackingFor, setTrackingFor] = useState<AdminOrder | null>(null);
   const [coupons, setCoupons] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -62,7 +65,8 @@ export function AdminOrdersPage() {
         <p>1. Kupac plati preko PayPal-a → porudžbina se sama pojavi ovde (i stigne ti mejl kao do sada).</p>
         <p>2. Klikni porudžbinu → faktura se sama popuni: kupac, adresa, PayPal broj transakcije, stavke, šifre, kurs NBS.</p>
         <p>3. Proveri i izmeni šta hoćeš (cene, opise, težine…) → <strong>Sačuvaj i preuzmi Excel</strong>.</p>
-        <p>4. Kad je paket poslat → <strong>Završeno</strong>, porudžbina prelazi u „Završene“. Porudžbinu bez fakture možeš i da obrišeš.</p>
+        <p>4. Kad je paket poslat → <strong>Tracking</strong>: upiši broj za praćenje i kupcu stigne mail sa linkom. Porudžbina pređe u „Završene“.</p>
+        <p>5. Porudžbinu bez fakture možeš i da obrišeš.</p>
         <p className="text-gray-500">Nove porudžbine bez fakture su označene žuto.</p>
       </details>
 
@@ -109,6 +113,18 @@ export function AdminOrdersPage() {
                     <span className="text-amber-700">Faktura nije izdata</span>
                   )}
                 </span>
+                <span className="w-40 text-sm">
+                  {order.tracking_sent_at ? (
+                    <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); setTrackingFor(order); }} className="text-left text-green-700 hover:underline" title={order.tracking_number ?? ''}>
+                      Mail poslat {new Date(order.tracking_sent_at).toLocaleDateString('sr-RS', { day: '2-digit', month: '2-digit' })}
+                      <span className="block text-xs text-gray-500">{CARRIERS[order.tracking_carrier as keyof typeof CARRIERS]?.label ?? order.tracking_carrier}</span>
+                    </button>
+                  ) : (
+                    <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); setTrackingFor(order); }} className="px-2.5 py-1 text-xs border rounded text-blue-700 border-blue-300 hover:bg-blue-50">
+                      📦 Tracking
+                    </button>
+                  )}
+                </span>
                 <span className="flex gap-2 w-48 justify-end">
                   {order.archived ? (
                     <button onClick={(e) => act(e, archive(order, false))} className="px-2.5 py-1 text-xs border rounded hover:bg-gray-100">Vrati u aktivne</button>
@@ -123,6 +139,18 @@ export function AdminOrdersPage() {
             );
           })}
         </div>
+      )}
+
+      {trackingFor && (
+        <TrackingDialog
+          order={trackingFor}
+          onClose={() => setTrackingFor(null)}
+          onSent={(changes) => {
+            setOrders((list) => list && list.map((o) => (o.id === trackingFor.id ? { ...o, ...changes } : o)));
+            setTrackingFor(null);
+            window.dispatchEvent(new Event('admin-orders-changed'));
+          }}
+        />
       )}
     </div>
   );
