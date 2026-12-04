@@ -14,7 +14,7 @@ export type Section = 'shop' | 'defect' | 'used' | 'hidden';
 /** What can be changed on a product's page; null = as written in src/data */
 export interface ProductPageRow {
   product_id: string;
-  section: Section | null;
+  section: Section | 'deleted' | null; // 'deleted': removed in the admin, shown nowhere
   title: string | null;
   description: string | null;
   color: string | null;
@@ -27,7 +27,7 @@ export interface ProductPageRow {
 
 export interface CatalogProduct extends Product {
   section: Section;
-  fromData: boolean; // written in src/data, so it cannot be deleted from the admin
+  fromData: boolean; // written in src/data: deleting it only marks it deleted
 }
 
 export interface Catalog {
@@ -38,6 +38,7 @@ export interface Catalog {
   defect: CatalogProduct[];
   used: CatalogProduct[];
   visible: CatalogProduct[];
+  deleted: Set<string>; // ids deleted in the admin
 }
 
 const fromData = (list: Product[], section: Section): CatalogProduct[] =>
@@ -54,7 +55,7 @@ export const dataById: Record<string, CatalogProduct> = Object.fromEntries(dataC
 function mergePage(base: CatalogProduct, page: ProductPageRow): CatalogProduct {
   return {
     ...base,
-    section: page.section ?? base.section,
+    section: page.section && page.section !== 'deleted' ? page.section : base.section,
     title: page.title ?? base.title,
     description: page.description ?? base.description,
     color: page.color ?? base.color,
@@ -66,7 +67,9 @@ function mergePage(base: CatalogProduct, page: ProductPageRow): CatalogProduct {
   };
 }
 
-function buildCatalog(pages: ProductPageRow[], loaded: boolean): Catalog {
+function buildCatalog(allPages: ProductPageRow[], loaded: boolean): Catalog {
+  const deleted = new Set(allPages.filter((p) => p.section === 'deleted').map((p) => p.product_id));
+  const pages = allPages.filter((p) => !deleted.has(p.product_id));
   const pageById = new Map(pages.map((p) => [p.product_id, p]));
   const added = pages
     .filter((p) => !dataById[p.product_id])
@@ -76,7 +79,7 @@ function buildCatalog(pages: ProductPageRow[], loaded: boolean): Catalog {
     }, p));
   const all = [
     ...added,
-    ...dataCatalog.map((p) => {
+    ...dataCatalog.filter((p) => !deleted.has(p.id)).map((p) => {
       const page = pageById.get(p.id);
       return page ? mergePage(p, page) : p;
     })
@@ -84,6 +87,7 @@ function buildCatalog(pages: ProductPageRow[], loaded: boolean): Catalog {
   const visible = all.filter((p) => p.section !== 'hidden');
   return {
     loaded,
+    deleted,
     all,
     visible,
     byId: Object.fromEntries(all.map((p) => [p.id, p])),

@@ -241,10 +241,10 @@ function Editor({ productId, copyOf }: { productId?: string; copyOf: string | nu
   };
 
   const remove = async () => {
-    if (!productId || !window.confirm(`Obrisati „${before.title}“?\n\nBriše se zauvek, ne može da se vrati.`)) return;
+    if (!productId || !window.confirm(`Obrisati „${before.title}“?\n\nNestaje sa sajta i iz admina. Ne može da se vrati.`)) return;
     setError(null);
     try {
-      await deleteProduct(productId);
+      await deleteProduct(productId, Boolean(dataById[productId]));
       await loadCatalog(true);
       navigate('/admin/products');
     } catch (e) {
@@ -278,9 +278,7 @@ function Editor({ productId, copyOf }: { productId?: string; copyOf: string | nu
             <button onClick={() => leave(`/admin/products/new?from=${encodeURIComponent(productId)}`)} className={button.secondary}>
               <Copy className="w-4 h-4" /> Napravi kopiju
             </button>
-            {!dataById[productId] && (
-              <button onClick={remove} className={button.danger}><Trash2 className="w-4 h-4" /> Obriši</button>
-            )}
+            <button onClick={remove} className={button.danger}><Trash2 className="w-4 h-4" /> Obriši</button>
           </div>
         )}
       </div>

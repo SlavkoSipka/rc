@@ -176,12 +176,15 @@ export async function saveProduct(id: string, create: boolean, product: Partial<
   throw new Error(error.message);
 }
 
-export async function deleteProduct(id: string) {
-  const { error } = await supabase.rpc('delete_product', { p_id: id });
+/** keepRow: the product is written in the site code, so it is only marked deleted. */
+export async function deleteProduct(id: string, keepRow: boolean) {
+  const { error } = await supabase.rpc('delete_product', { p_id: id, p_keep_row: keepRow });
   if (!error) return;
-  if (error.code === 'PGRST202') throw new Error(PRODUCT_MIGRATION);
+  if (error.code === 'PGRST202' || /p_keep_row|delete_product\(text, boolean\)/.test(error.message)) {
+    throw new Error('Za brisanje treba pokrenuti SQL iz migracije 20261207120000_product_delete_any.sql.');
+  }
   if (error.message.includes('PRODUCT_HAS_ORDERS')) {
-    throw new Error('Ovaj proizvod je već naručivan, pa ne može da se obriše. Umesto toga izaberi „Sakriveno“.');
+    throw new Error('Za brisanje naručivanih proizvoda treba pokrenuti SQL iz migracije 20261207120000_product_delete_any.sql.');
   }
   throw new Error(error.message);
 }

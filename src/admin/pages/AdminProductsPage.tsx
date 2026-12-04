@@ -1,10 +1,10 @@
-import { Download, Pencil, Plus } from 'lucide-react';
+import { Download, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { percentOff } from '../../hooks/useOldPrices';
-import { Section, useCatalog } from '../../lib/catalog';
+import { Section, dataById, loadCatalog, useCatalog } from '../../lib/catalog';
 import { MERCHANT_PRODUCT_ID_TYPE } from '../../lib/productIdentifiers';
-import { ProductRow, fetchProductRows, updateProduct } from '../adminData';
+import { ProductRow, deleteProduct, fetchProductRows, updateProduct } from '../adminData';
 import { NumberField } from '../components/NumberField';
 import { Badge, Notice, PageHeader, button } from '../components/ui';
 import { quickProblem } from '../productRules';
@@ -33,12 +33,13 @@ const incomplete = (d: ProductRow) =>
 const SECTION_BADGE: Partial<Record<Section, string>> = { defect: 'Outlet: sa greškom', used: 'Outlet: polovno i novo' };
 
 export function AdminProductsPage() {
-  const { byId, all, loaded } = useCatalog();
+  const { byId, all, loaded, deleted } = useCatalog();
   const [rows, setRows] = useState<ProductRow[] | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Quick>>({});
   const [error, setError] = useState<string | null>(null);
   const [rowError, setRowError] = useState<{ id: string; text: string } | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
 
@@ -50,12 +51,13 @@ export function AdminProductsPage() {
   const list = useMemo(() => {
     const order = new Map(all.map((p, i) => [p.id, i]));
     return (rows ?? [])
+      .filter((row) => !deleted.has(row.id))
       .map((row) => {
         const page = byId[row.id];
         return { row, page, title: page?.title ?? row.title ?? row.id, section: page?.section ?? ('hidden' as Section) };
       })
       .sort((a, b) => (order.get(a.row.id) ?? Infinity) - (order.get(b.row.id) ?? Infinity) || a.title.localeCompare(b.title));
-  }, [rows, byId, all]);
+  }, [rows, byId, all, deleted]);
 
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!rows || !loaded) return <p className="text-gray-500">Učitavanje proizvoda…</p>;
@@ -104,6 +106,21 @@ export function AdminProductsPage() {
       setRowError({ id: row.id, text: (e as Error).message });
     } finally {
       setSavingId(null);
+    }
+  };
+
+  const remove = async (row: ProductRow, title: string) => {
+    if (!window.confirm(`Obrisati „${title}“?\n\nNestaje sa sajta i iz admina. Ne može da se vrati.`)) return;
+    setRowError(null);
+    setDeletingId(row.id);
+    try {
+      await deleteProduct(row.id, Boolean(dataById[row.id]));
+      await loadCatalog(true);
+      setRows((prev) => prev && prev.filter((r) => r.id !== row.id));
+    } catch (e) {
+      setRowError({ id: row.id, text: (e as Error).message });
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -208,6 +225,15 @@ export function AdminProductsPage() {
                       {savingId === row.id ? 'Čuvam…' : 'Sačuvaj'}
                     </button>
                     <Link to={editUrl} className={button.secondary}><Pencil className="w-4 h-4" /> Izmeni</Link>
+                    <button
+                      onClick={() => remove(row, title)}
+                      disabled={deletingId === row.id}
+                      className={button.danger}
+                      aria-label={`Obriši ${title}`}
+                      title="Obriši proizvod"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
                 {rowError?.id === row.id && <p role="alert" className="text-sm text-red-600 mt-2">{rowError.text}</p>}
