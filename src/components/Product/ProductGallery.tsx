@@ -22,17 +22,16 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
   };
 
   return (
-    <div className="relative">
-      <div className="aspect-square overflow-hidden rounded-lg bg-gray-100">
+    <div>
+      {/* Arrows are placed on the picture itself, not on the whole column (which can be much taller) */}
+      <div className="relative aspect-square overflow-hidden rounded-lg bg-gray-100">
         <img
           src={images[currentImageIndex]}
           alt={title}
           className="w-full h-full object-cover"
         />
-      </div>
-      
-      {images.length > 1 && (
-        <>
+        {images.length > 1 && (
+          <>
           <button
             onClick={showPrevious}
             className="absolute left-2 top-1/2 -translate-y-1/2 bg-white/80 hover:bg-white text-gray-800 p-2 rounded-full shadow-lg transition-all"
@@ -47,11 +46,15 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
           >
             <ChevronRight className="w-5 h-5" />
           </button>
-          
+          </>
+        )}
+      </div>
+
+      {images.length > 1 && (
           <div className="flex gap-2 mt-4 overflow-x-auto pb-2">
             {images.map((image, index) => (
               <button
-                key={image}
+                key={`${index}-${image}`}
                 onClick={() => setCurrentImageIndex(index)}
                 className={`flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-all ${
                   index === currentImageIndex ? 'border-blue-600' : 'border-transparent'
@@ -65,7 +68,6 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
               </button>
             ))}
           </div>
-        </>
       )}
     </div>
   );
