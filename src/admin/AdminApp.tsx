@@ -5,6 +5,7 @@ import { AdminAnnouncementPage } from './pages/AdminAnnouncementPage';
 import { AdminEnvelopesPage } from './pages/AdminEnvelopesPage';
 import { AdminInvoicesPage } from './pages/AdminInvoicesPage';
 import { AdminLabelsPage } from './pages/AdminLabelsPage';
+import { AdminMenuPage } from './pages/AdminMenuPage';
 import { AdminOrdersPage } from './pages/AdminOrdersPage';
 import { AdminProductEditorPage } from './pages/AdminProductEditorPage';
 import { AdminProductsPage } from './pages/AdminProductsPage';
@@ -24,6 +25,7 @@ export default function AdminApp() {
         <Route path="products/:productId" element={<AdminProductEditorPage />} />
         <Route path="envelopes" element={<AdminEnvelopesPage />} />
         <Route path="labels" element={<AdminLabelsPage />} />
+        <Route path="meni" element={<AdminMenuPage />} />
         <Route path="najava" element={<AdminAnnouncementPage />} />
       </Route>
     </Routes>

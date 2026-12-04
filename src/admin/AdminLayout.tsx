@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { ClipboardList, ExternalLink, FileText, LogOut, LucideIcon, Mail, Megaphone, Menu, Package, PlusCircle, Tag, X } from 'lucide-react';
+import { ClipboardList, ExternalLink, FileText, LogOut, LucideIcon, Mail, Megaphone, Menu, Package, PanelTop, PlusCircle, Tag, X } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { countOrdersWithoutInvoice } from './adminData';
@@ -77,7 +77,13 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { to: '/admin/labels', label: 'Nalepnice', icon: Tag }
     ]
   },
-  { title: 'Sajt', items: [{ to: '/admin/najava', label: 'Najava', icon: Megaphone }] }
+  {
+    title: 'Sajt',
+    items: [
+      { to: '/admin/meni', label: 'Meni proizvođača', icon: PanelTop },
+      { to: '/admin/najava', label: 'Najava', icon: Megaphone }
+    ]
+  }
 ];
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
