@@ -1,3 +1,4 @@
+import { flushPendingCouponUses } from './lib/coupon';
 import { Routes, Route } from 'react-router-dom';
 import { Suspense, lazy, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -27,6 +28,7 @@ function App() {
     // Retry order emails / saving orders that a previous visit could not finish
     flushPendingOrderEmails();
     flushPendingOrderRecords();
+    flushPendingCouponUses();
   }, []);
 
   useEffect(() => {

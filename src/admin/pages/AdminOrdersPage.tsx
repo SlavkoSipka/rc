@@ -2,6 +2,7 @@ import { MouseEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AdminOrder, deleteOrder, fetchOrders, isDemoOrder, setOrderArchived } from '../adminData';
 import { invoiceNumberText } from '../invoice/invoiceLogic';
+import { supabase } from '../../lib/supabase';
 
 const formatDateTime = (iso: string) =>
   new Date(iso).toLocaleString('sr-RS', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -13,9 +14,14 @@ export function AdminOrdersPage() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [tab, setTab] = useState<'active' | 'done'>('active');
+  const [coupons, setCoupons] = useState<Record<string, string>>({});
 
   useEffect(() => {
     fetchOrders().then(setOrders).catch((e: Error) => setError(e.message));
+    // Which orders used a coupon code (empty until the coupons SQL is run)
+    supabase.from('coupon_uses').select('paypal_order_id, code, percent').then(({ data }) =>
+      setCoupons(Object.fromEntries((data ?? []).map((u) => [u.paypal_order_id, `${u.code} -${u.percent}%`])))
+    );
   }, []);
 
   if (error) return <p className="text-red-600">Greška: {error}</p>;
@@ -90,6 +96,9 @@ export function AdminOrdersPage() {
                   {customer(order)}
                   <span className="block text-sm text-gray-500 font-normal">
                     {order.country} · {order.order_items.reduce((sum, item) => sum + item.quantity, 0)} kom.
+                    {order.paypal_order_id && coupons[order.paypal_order_id] && (
+                      <span className="ml-2 px-1.5 py-0.5 rounded bg-green-100 text-green-800 text-xs font-semibold">Kupon {coupons[order.paypal_order_id]}</span>
+                    )}
                   </span>
                 </span>
                 <span className="w-24 text-right font-medium">€{Number(order.total).toFixed(2)}</span>

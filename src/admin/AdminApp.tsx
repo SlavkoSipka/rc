@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AdminLayout } from './AdminLayout';
 import { AdminInvoiceEditorPage } from './pages/AdminInvoiceEditorPage';
 import { AdminAnnouncementPage } from './pages/AdminAnnouncementPage';
+import { AdminCouponsPage } from './pages/AdminCouponsPage';
 import { AdminEnvelopesPage } from './pages/AdminEnvelopesPage';
 import { AdminInvoicesPage } from './pages/AdminInvoicesPage';
 import { AdminLabelsPage } from './pages/AdminLabelsPage';
@@ -23,6 +24,7 @@ export default function AdminApp() {
         <Route path="products" element={<AdminProductsPage />} />
         <Route path="products/new" element={<AdminProductEditorPage />} />
         <Route path="products/:productId" element={<AdminProductEditorPage />} />
+        <Route path="kuponi" element={<AdminCouponsPage />} />
         <Route path="envelopes" element={<AdminEnvelopesPage />} />
         <Route path="labels" element={<AdminLabelsPage />} />
         <Route path="meni" element={<AdminMenuPage />} />

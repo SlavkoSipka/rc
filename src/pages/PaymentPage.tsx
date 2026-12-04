@@ -10,6 +10,7 @@ import { getCountryCode } from '../data/countries';
 import { formatPrice } from '../utils/format';
 import { sendOrderEmail } from '../utils/orderEmail';
 import { recordOrder } from '../utils/orderRecord';
+import { AppliedCoupon, checkCoupon, recordCouponUse, storeAppliedCoupon, unitPrice } from '../lib/coupon';
 import { fetchProductIdentifiers, formatIdentifiersForCustoms } from '../lib/productIdentifiers';
 
 declare global {
@@ -38,7 +39,9 @@ export function PaymentPage() {
     return null;
   }
 
-  const { items, shippingInfo, subtotal, shipping, total } = orderData;
+  const { items, shippingInfo, shipping } = orderData;
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(orderData.coupon ?? null);
+  const [couponDropped, setCouponDropped] = useState(false);
   
   // Get latest prices from Supabase for each item (already discounted in database)
   const [itemsWithPrices, setItemsWithPrices] = useState(items);
@@ -62,6 +65,16 @@ export function PaymentPage() {
         })
       );
       const identifiers = await identifiersPromise;
+      // The code may have been switched off or used up since checkout
+      if (orderData.coupon) {
+        const percent = await checkCoupon(orderData.coupon.code);
+        if (percent !== orderData.coupon.percent) {
+          const next = percent ? { code: orderData.coupon.code, percent } : null;
+          setCoupon(next);
+          storeAppliedCoupon(next);
+          if (!percent) setCouponDropped(true);
+        }
+      }
       setItemsWithPrices(updatedItems.map((item: any) => ({
         ...item,
         identifiers: identifiers[item.id]
@@ -79,7 +92,7 @@ export function PaymentPage() {
       name: item.title.substring(0, 127),
       unit_amount: {
         currency_code: PAYPAL_CONFIG.CURRENCY,
-        value: parseFloat(applyDiscount(item.currentPrice ?? item.price).toFixed(2)).toString()
+        value: unitPrice(item.currentPrice ?? item.price, applyDiscount, coupon).toString()
       },
       quantity: item.quantity.toString(),
       category: 'PHYSICAL_GOODS',
@@ -94,6 +107,14 @@ export function PaymentPage() {
 
   const paypalDataRef = useRef(buildPaypalData());
   paypalDataRef.current = buildPaypalData();
+  const itemsTotal = paypalDataRef.current.itemTotal;
+  const itemsBeforeCoupon = itemsWithPrices.reduce(
+    (sum: number, item: any) => sum + unitPrice(item.currentPrice ?? item.price, applyDiscount, null) * item.quantity, 0
+  );
+  const subtotal = itemsTotal;
+  const total = itemsTotal + shipping;
+  const couponRef = useRef(coupon);
+  couponRef.current = coupon;
   const itemsWithPricesRef = useRef(itemsWithPrices);
   itemsWithPricesRef.current = itemsWithPrices;
 
@@ -119,9 +140,11 @@ export function PaymentPage() {
       items_list: itemsWithPricesRef.current
         .map((item: any) => `${item.title} (${item.quantity}x)\n${formatIdentifiersForCustoms(item.identifiers)}`)
         .join('\n\n'),
-      subtotal: formatPrice(subtotal),
+      subtotal: couponRef.current
+        ? `${formatPrice(paypalDataRef.current.itemTotal)} (coupon ${couponRef.current.code}, -${couponRef.current.percent}%)`
+        : formatPrice(paypalDataRef.current.itemTotal),
       shipping_cost: formatPrice(shipping),
-      total: formatPrice(total)
+      total: formatPrice(paypalDataRef.current.itemTotal + shipping)
     });
   };
 
@@ -266,6 +289,9 @@ export function PaymentPage() {
             // first so nothing below can delay or prevent them, and update stock alongside.
             const emailSent = sendOrderConfirmation(order);
             const orderSaved = saveOrder(order);
+            const usedCoupon = couponRef.current;
+            const couponNoted = usedCoupon && order?.id ? recordCouponUse(usedCoupon.code, order.id) : Promise.resolve(true);
+            storeAppliedCoupon(null);
             const stockUpdates = items.map(async (item: any) => {
               const { error } = await supabase.rpc('update_product_stock', {
                 product_id: item.id,
@@ -277,7 +303,7 @@ export function PaymentPage() {
               }
             });
 
-            await Promise.allSettled([emailSent, orderSaved, ...stockUpdates]);
+            await Promise.allSettled([emailSent, orderSaved, couponNoted, ...stockUpdates]);
             navigate('/checkout/success');
           },
           onError: (err: any) => {
@@ -326,8 +352,17 @@ export function PaymentPage() {
               <div className="mt-6 space-y-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-500">Subtotal</span>
-                  <span>€{formatPrice(subtotal)}</span>
+                  <span>€{formatPrice(coupon ? itemsBeforeCoupon : subtotal)}</span>
                 </div>
+                {coupon && itemsBeforeCoupon - subtotal > 0 && (
+                  <div className="flex justify-between text-sm text-green-700">
+                    <span>Coupon {coupon.code} (-{coupon.percent}%)</span>
+                    <span>-€{formatPrice(itemsBeforeCoupon - subtotal)}</span>
+                  </div>
+                )}
+                {couponDropped && (
+                  <p className="text-sm text-amber-700">Your coupon code is no longer valid, so it was removed.</p>
+                )}
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-500">Shipping</span>
                   <span>€{formatPrice(shipping)}</span>

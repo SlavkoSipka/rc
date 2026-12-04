@@ -7,6 +7,8 @@ import { supabase } from '../lib/supabase';
 import { Header } from '../components/Header'; 
 import { Footer } from '../components/Footer';
 import { formatPrice, sumDiscountedLineTotals } from '../utils/format';
+import { AppliedCoupon, readAppliedCoupon, storeAppliedCoupon, unitPrice } from '../lib/coupon';
+import { CouponBox } from '../components/Cart/CouponBox';
 import { calculateShipping, storeShippingCountry } from '../utils/shipping';
 import { COUNTRIES, getDialCode } from '../data/countries';
 import { useRef, useState } from 'react';
@@ -83,7 +85,15 @@ export function CheckoutPage() {
   };
 
   const subtotal = itemsWithPrices.reduce((total, item) => total + (item.currentPrice * item.quantity), 0);
-  const discountedSubtotal = sumDiscountedLineTotals(itemsWithPrices, applyDiscount);
+  const [coupon, setCouponState] = useState<AppliedCoupon | null>(readAppliedCoupon);
+  const setCoupon = (value: AppliedCoupon | null) => {
+    storeAppliedCoupon(value);
+    setCouponState(value);
+  };
+  const unitOf = (item: { currentPrice?: number; price: number }) => unitPrice(item.currentPrice ?? item.price, applyDiscount, coupon);
+  const itemsBeforeCoupon = sumDiscountedLineTotals(itemsWithPrices, applyDiscount);
+  const discountedSubtotal = itemsWithPrices.reduce((sum, item) => sum + unitOf(item) * item.quantity, 0);
+  const couponSaving = itemsBeforeCoupon - discountedSubtotal;
   const totalQuantity = items.reduce((total, item) => total + item.quantity, 0);
   const shipping = calculateShipping(totalQuantity, shippingInfo.country);
   const total = discountedSubtotal + shipping;
@@ -106,6 +116,7 @@ export function CheckoutPage() {
           items,
           shippingInfo,
           subtotal: discountedSubtotal,
+          coupon,
           shipping,
           total
         }
@@ -142,17 +153,27 @@ export function CheckoutPage() {
                     <div className="flex-1">
                       <h3 className="font-medium">{item.title}</h3>
                       <p className="text-gray-500">Quantity: {item.quantity}</p>
-                     <p className="text-blue-600 font-medium">€{formatPrice(applyDiscount(item.currentPrice * item.quantity))}</p>
+                     <p className="text-blue-600 font-medium">€{formatPrice(unitOf(item) * item.quantity)}</p>
                     </div>
                   </div>
                 ))}
               </div>
               
+              <div className="mt-6">
+                <CouponBox coupon={coupon} onChange={setCoupon} />
+              </div>
+
               <div className="mt-6 space-y-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-500">Subtotal</span>
-                  <span>€{formatPrice(discountedSubtotal)}</span>
+                  <span>€{formatPrice(itemsBeforeCoupon)}</span>
                 </div>
+                {coupon && couponSaving > 0 && (
+                  <div className="flex justify-between text-sm text-green-700">
+                    <span>Coupon {coupon.code} (-{coupon.percent}%)</span>
+                    <span>-€{formatPrice(couponSaving)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-500">Shipping</span>
                   <span>€{formatPrice(shipping)}</span>
