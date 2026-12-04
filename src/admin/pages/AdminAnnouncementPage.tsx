@@ -151,12 +151,12 @@ export function AdminAnnouncementPage() {
           <span className="block text-sm font-medium text-gray-700 mb-1">Slika</span>
           <div className="flex items-start gap-3">
             {draft.image ? (
-              <img src={draft.image} alt="" className="w-28 h-28 object-contain bg-gray-100 rounded border" />
+              <img src={draft.image} alt="" className="w-28 h-28 shrink-0 object-contain bg-gray-100 rounded border" />
             ) : (
-              <div className="w-28 h-28 flex items-center justify-center bg-gray-100 rounded border text-xs text-gray-400">nema slike</div>
+              <div className="w-28 h-28 shrink-0 flex items-center justify-center bg-gray-100 rounded border text-xs text-gray-400">nema slike</div>
             )}
-            <div className="space-y-2 text-sm">
-              <input type="file" accept="image/*" onChange={(e) => onFile(e.target.files?.[0])} />
+            <div className="space-y-2 text-sm min-w-0 flex-1">
+              <input type="file" accept="image/*" onChange={(e) => onFile(e.target.files?.[0])} className="w-full max-w-full text-sm file:mr-2 file:px-3 file:py-1.5 file:rounded-lg file:border file:border-gray-300 file:bg-white file:text-sm" />
               {draft.image && (
                 <button type="button" className="block text-red-600 hover:underline" onClick={() => set('image', '')}>Ukloni sliku</button>
               )}
@@ -184,7 +184,7 @@ export function AdminAnnouncementPage() {
           </Field>
         )}
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid sm:grid-cols-2 gap-4">
           <Field label="Koliko sekundi stoji">
             <input
               type="number" min={2} max={60} className={inputClass} value={draft.seconds}

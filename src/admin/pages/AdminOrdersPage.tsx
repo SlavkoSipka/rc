@@ -90,30 +90,37 @@ export function AdminOrdersPage() {
               <Link
                 key={order.id}
                 to={`/admin/orders/${order.id}`}
-                className={`flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-3 hover:bg-gray-50 ${invoice || order.archived ? '' : 'border-l-4 border-amber-400'}`}
+                className={`block px-4 py-3 hover:bg-gray-50 lg:flex lg:items-center lg:gap-4 ${invoice || order.archived ? '' : 'border-l-4 border-amber-400'}`}
               >
-                <span className="text-sm text-gray-500 w-36">{formatDateTime(order.created_at)}</span>
-                <span className="font-medium flex-1 min-w-[12rem]">
-                  {isDemoOrder(order) && (
-                    <span className="mr-2 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-semibold">PRIMER</span>
-                  )}
-                  {customer(order)}
-                  <span className="block text-sm text-gray-500 font-normal">
-                    {order.country} · {order.order_items.reduce((sum, item) => sum + item.quantity, 0)} kom.
-                    {order.paypal_order_id && coupons[order.paypal_order_id] && (
-                      <span className="ml-2 px-1.5 py-0.5 rounded bg-green-100 text-green-800 text-xs font-semibold">Kupon {coupons[order.paypal_order_id]}</span>
+                <span className="hidden lg:block text-sm text-gray-500 w-32 shrink-0">{formatDateTime(order.created_at)}</span>
+                <span className="flex items-start gap-3 lg:flex-1 lg:min-w-0">
+                  <span className="flex-1 min-w-0 font-medium">
+                    {isDemoOrder(order) && (
+                      <span className="mr-2 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-semibold">PRIMER</span>
                     )}
+                    {customer(order)}
+                    <span className="block text-sm text-gray-500 font-normal">
+                      <span className="lg:hidden">{formatDateTime(order.created_at)} · </span>
+                      {order.country} · {order.order_items.reduce((sum, item) => sum + item.quantity, 0)} kom.
+                      {order.paypal_order_id && coupons[order.paypal_order_id] && (
+                        <span className="ml-2 px-1.5 py-0.5 rounded bg-green-100 text-green-800 text-xs font-semibold whitespace-nowrap">Kupon {coupons[order.paypal_order_id]}</span>
+                      )}
+                    </span>
                   </span>
+                  <span className="lg:hidden font-semibold whitespace-nowrap">€{Number(order.total).toFixed(2)}</span>
                 </span>
-                <span className="w-24 text-right font-medium">€{Number(order.total).toFixed(2)}</span>
-                <span className="w-44 text-sm">
+                <span className="hidden lg:block w-24 text-right font-medium shrink-0">€{Number(order.total).toFixed(2)}</span>
+                <span className="mt-2 lg:mt-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm lg:block lg:w-40 lg:pl-3 lg:shrink-0">
                   {invoice ? (
                     <span className="text-green-700">{invoiceNumberText(invoice)}</span>
                   ) : (
                     <span className="text-amber-700">Faktura nije izdata</span>
                   )}
+                  {order.tracking_sent_at && (
+                    <span className="lg:hidden text-green-700">· Mail poslat {new Date(order.tracking_sent_at).toLocaleDateString('sr-RS', { day: '2-digit', month: '2-digit' })}</span>
+                  )}
                 </span>
-                <span className="w-40 text-sm">
+                <span className="hidden lg:block w-32 text-sm shrink-0">
                   {order.tracking_sent_at ? (
                     <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); setTrackingFor(order); }} className="text-left text-green-700 hover:underline" title={order.tracking_number ?? ''}>
                       Mail poslat {new Date(order.tracking_sent_at).toLocaleDateString('sr-RS', { day: '2-digit', month: '2-digit' })}
@@ -125,14 +132,20 @@ export function AdminOrdersPage() {
                     </button>
                   )}
                 </span>
-                <span className="flex gap-2 w-48 justify-end">
+                <span className="mt-3 lg:mt-0 grid grid-cols-3 gap-2 lg:flex lg:justify-end lg:shrink-0">
+                  <button
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); setTrackingFor(order); }}
+                    className={`lg:hidden px-2 py-2 text-sm border rounded-lg ${order.tracking_sent_at ? 'text-gray-600' : 'text-blue-700 border-blue-300'}`}
+                  >
+                    📦 {order.tracking_sent_at ? 'Ponovo' : 'Tracking'}
+                  </button>
                   {order.archived ? (
-                    <button onClick={(e) => act(e, archive(order, false))} className="px-2.5 py-1 text-xs border rounded hover:bg-gray-100">Vrati u aktivne</button>
+                    <button onClick={(e) => act(e, archive(order, false))} className="px-2 py-2 lg:px-2.5 lg:py-1 text-sm lg:text-xs border rounded-lg lg:rounded hover:bg-gray-100">Vrati</button>
                   ) : (
-                    <button onClick={(e) => act(e, archive(order, true))} className="px-2.5 py-1 text-xs border rounded text-green-700 border-green-300 hover:bg-green-50">Završeno ✓</button>
+                    <button onClick={(e) => act(e, archive(order, true))} className="px-2 py-2 lg:px-2.5 lg:py-1 text-sm lg:text-xs border rounded-lg lg:rounded text-green-700 border-green-300 hover:bg-green-50">Završeno ✓</button>
                   )}
                   {!invoice && (
-                    <button onClick={(e) => act(e, remove(order))} className="px-2.5 py-1 text-xs border rounded text-red-600 border-red-200 hover:bg-red-50">Obriši</button>
+                    <button onClick={(e) => act(e, remove(order))} className="px-2 py-2 lg:px-2.5 lg:py-1 text-sm lg:text-xs border rounded-lg lg:rounded text-red-600 border-red-200 hover:bg-red-50">Obriši</button>
                   )}
                 </span>
               </Link>

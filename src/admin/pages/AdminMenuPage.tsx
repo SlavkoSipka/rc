@@ -14,7 +14,7 @@ function move<T>(list: T[], from: number, to: number): T[] {
   return next;
 }
 
-const iconButton = 'p-1.5 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-30 disabled:hover:bg-transparent';
+const iconButton = 'p-2 sm:p-1.5 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-30 disabled:hover:bg-transparent';
 
 function Preview({ menu }: { menu: MenuBrand[] }) {
   const bar = menu.filter((b) => b.placement === 'bar');
@@ -166,16 +166,16 @@ export function AdminMenuPage() {
             </div>
           ) : (
             <div className="space-y-2">
-              <div className="grid grid-cols-[1fr_1fr_auto] gap-2 text-xs text-gray-500 px-1">
+              <div className="hidden sm:grid grid-cols-[1fr_1fr_auto] gap-2 text-xs text-gray-500 px-1">
                 <span>Model (piše u meniju)</span>
                 <span>Traži (prazno = isto)</span>
                 <span className="w-24" />
               </div>
               {brand.models.map((m, k) => (
-                <div key={k} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-center">
+                <div key={k} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_1fr_auto] gap-x-2 gap-y-1 items-center pb-2 sm:pb-0 border-b sm:border-0 border-gray-100">
                   <input value={m.label} onChange={(e) => updateModel(i, k, { label: e.target.value })} aria-label="Naziv modela" className={inputClass} />
-                  <input value={m.query} onChange={(e) => updateModel(i, k, { query: e.target.value })} placeholder={m.label} aria-label="Reč za pretragu" className={inputClass} />
-                  <div className="flex w-24">
+                  <input value={m.query} onChange={(e) => updateModel(i, k, { query: e.target.value })} placeholder={`traži: ${m.label || 'isto kao naziv'}`} aria-label="Reč za pretragu" className={`${inputClass} order-3 col-span-2 sm:order-none sm:col-span-1 text-gray-600`} />
+                  <div className="flex sm:w-24 order-2 sm:order-none">
                     <button type="button" onClick={() => updateBrand(i, { models: move(brand.models, k, k - 1) })} disabled={k === 0} aria-label="Pomeri gore" className={iconButton}><ArrowUp className="w-4 h-4" /></button>
                     <button type="button" onClick={() => updateBrand(i, { models: move(brand.models, k, k + 1) })} disabled={k === brand.models.length - 1} aria-label="Pomeri dole" className={iconButton}><ArrowDown className="w-4 h-4" /></button>
                     <button type="button" onClick={() => updateBrand(i, { models: brand.models.filter((_, j) => j !== k) })} aria-label="Ukloni model" className={`${iconButton} hover:text-red-600`}><X className="w-4 h-4" /></button>

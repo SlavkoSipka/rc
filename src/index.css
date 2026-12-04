@@ -17,3 +17,14 @@
     @apply outline-none ring-2 ring-blue-400 ring-offset-1;
   }
 }
+
+/* Admin on phones: 16px fields so iOS does not zoom in on every tap, and checkboxes big enough to hit */
+@media (max-width: 767px) {
+  .admin :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea) {
+    font-size: 16px;
+  }
+  .admin :is(input[type='checkbox'], input[type='radio']) {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+}

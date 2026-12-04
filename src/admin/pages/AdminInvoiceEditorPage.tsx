@@ -410,7 +410,7 @@ export function AdminInvoiceEditorPage() {
   };
 
   return (
-    <div className="grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6 items-start">
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6 items-start pb-16 md:pb-0">
       <div className="space-y-4 min-w-0">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-bold">
@@ -605,7 +605,7 @@ export function AdminInvoiceEditorPage() {
           </div>
         </details>
 
-        <section className="admin-card p-4 space-y-3 sticky bottom-2">
+        <section className="admin-card p-4 space-y-3 md:sticky md:bottom-2">
           <div className="flex flex-wrap gap-x-8 gap-y-1 text-sm">
             <span>Ukupno komada: <strong>{totals.totalPieces}</strong></span>
             <span>Neto: <strong>{formatKg(totals.netWeightKg)} kg</strong>{invoice.netWeightOverride != null && ' (ručno)'}</span>
@@ -634,9 +634,20 @@ export function AdminInvoiceEditorPage() {
             {saving ? 'Čuvanje…' : savedId ? 'Sačuvaj izmene i preuzmi Excel' : 'Sačuvaj i preuzmi Excel'}
           </button>
         </section>
+
+        {/* Phone: a slim bar so the form stays visible; the full summary is right above */}
+        <div className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-gray-200 px-4 py-2 flex items-center gap-3">
+          <span className="text-sm mr-auto">
+            <strong>€{totals.total.toFixed(2)}</strong> · {totals.totalPieces} kom.
+            {problems.length > 0 && <span className="block text-xs text-amber-700">{problems.length} upozorenje (dole)</span>}
+          </span>
+          <button onClick={save} disabled={saving} className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium disabled:bg-gray-400">
+            {saving ? 'Čuvanje…' : 'Sačuvaj + Excel'}
+          </button>
+        </div>
       </div>
 
-      <aside className="xl:sticky xl:top-4 space-y-2">
+      <aside className="xl:sticky xl:top-4 space-y-2 min-w-0">
         <h2 className="font-semibold text-sm text-gray-600">Pregled: ovako izgleda odštampano (menja se dok kucaš)</h2>
         <div className="admin-card p-3">
           <InvoicePreview invoice={invoice} />

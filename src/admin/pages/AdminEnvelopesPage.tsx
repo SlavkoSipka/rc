@@ -113,7 +113,7 @@ export function AdminEnvelopesPage() {
   if (!invoices) return <p className="text-gray-500">Učitavanje faktura…</p>;
 
   return (
-    <div className="grid xl:grid-cols-[minmax(0,1fr)_26rem] gap-6 items-start">
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_26rem] gap-6 items-start">
       <div className="space-y-4 min-w-0">
         <div>
           <h1 className="text-2xl font-bold">Koverte: adrese i CN 22</h1>
@@ -125,7 +125,7 @@ export function AdminEnvelopesPage() {
 
         <section className="admin-card">
           <div className="p-3 border-b flex flex-wrap gap-3 items-center">
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Traži: broj fakture, kupac, grad…" className="flex-1 min-w-[12rem] border rounded px-3 py-1.5 text-sm" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Traži: broj fakture, kupac, grad…" className="flex-1 min-w-0 sm:min-w-[12rem] border rounded px-3 py-1.5 text-sm" />
             {!showAll && !query && invoices.length > 25 && (
               <button onClick={() => setShowAll(true)} className="text-sm text-blue-600 hover:underline">prikaži sve ({invoices.length})</button>
             )}
@@ -140,11 +140,13 @@ export function AdminEnvelopesPage() {
                   <label key={invoice.id} className={`flex items-center gap-3 px-3 py-2 text-sm cursor-pointer ${position >= 0 ? 'bg-blue-50' : 'hover:bg-gray-50'}`}>
                     <input type="checkbox" checked={position >= 0} onChange={() => toggle(invoice.id)} />
                     <span className="w-5 text-center font-bold text-blue-700">{position >= 0 ? position + 1 : ''}</span>
-                    <span className="w-40 font-medium">{invoiceNumberText(invoice)}</span>
-                    <span className="w-20 text-gray-500">{formatDateSr(invoice.invoice_date)}</span>
-                    <span className="flex-1 truncate">
-                      {invoice.customer_name}
-                      <span className="text-gray-500"> · {invoice.data.shipTo.split('\n').filter(Boolean).slice(-1)[0]}</span>
+                    <span className="flex-1 min-w-0 sm:flex sm:items-center sm:gap-3">
+                      <span className="block sm:w-40 sm:shrink-0 font-medium">{invoiceNumberText(invoice)}</span>
+                      <span className="hidden sm:block w-20 shrink-0 text-gray-500">{formatDateSr(invoice.invoice_date)}</span>
+                      <span className="block sm:flex-1 truncate">
+                        {invoice.customer_name}
+                        <span className="text-gray-500"> · {invoice.data.shipTo.split('\n').filter(Boolean).slice(-1)[0]}</span>
+                      </span>
                     </span>
                     {printed.has(invoice.id) && <span className="text-xs px-1.5 py-0.5 rounded bg-green-100 text-green-800">odštampano</span>}
                   </label>
@@ -273,7 +275,7 @@ export function AdminEnvelopesPage() {
         </details>
       </div>
 
-      <aside className="xl:sticky xl:top-4 space-y-2">
+      <aside className="xl:sticky xl:top-4 space-y-2 min-w-0">
         <h2 className="font-semibold text-sm text-gray-600">Pregled tabaka</h2>
         <SheetPreview html={previewHtml} />
       </aside>
