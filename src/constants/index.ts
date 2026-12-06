@@ -41,6 +41,7 @@ export const FOOTER_SECTIONS = {
     LINKS: [
       { text: 'Home', href: '/' },
       { text: 'About Us', href: '/about' },
+      { text: 'Customer Builds', href: '/builds' },
       { text: 'Shipping', href: '/shipping' }
     ]
   },

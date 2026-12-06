@@ -94,6 +94,13 @@ export function MainHeader() {
                       >
                         Outlet
                       </Link>
+                      <Link
+                        to="/builds"
+                        className="block w-full mt-2 px-4 py-3 bg-gray-100 text-gray-900 font-medium rounded-lg hover:bg-gray-200 transition-colors text-center"
+                        onClick={handleCloseMobileMenu}
+                      >
+                        Customer Builds
+                      </Link>
                     </div>
 
                     <MobileBrandMenu onNavigate={handleCloseMobileMenu} />

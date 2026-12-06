@@ -1,4 +1,4 @@
-import { Mail, Facebook, Instagram, Info } from 'lucide-react';
+import { Mail, Facebook, Instagram, Info, Camera } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { CONTACT } from '../../constants';
 
@@ -15,6 +15,10 @@ export function TopBar() {
             <Link to="/about" className="flex items-center gap-2 hover:text-gray-300 transition-colors">
               <Info size={16} />
               <span className="text-sm">About Us</span>
+            </Link>
+            <Link to="/builds" className="flex items-center gap-2 hover:text-gray-300 transition-colors">
+              <Camera size={16} />
+              <span className="text-sm">Customer Builds</span>
             </Link>
           </div>
           <div className="flex items-center gap-3">

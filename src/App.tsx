@@ -13,6 +13,7 @@ import { AboutPage } from './pages/AboutPage';
 import { PaymentPage } from './pages/PaymentPage';
 import { CheckoutSuccessPage } from './pages/CheckoutSuccessPage';
 import { TermsAndPrivacyPage } from './pages/TermsAndPrivacyPage';
+import { BuildsPage } from './pages/BuildsPage';
 import { ProjectPage } from './pages/ProjectPage';
 import { NotificationBanner } from './components/NotificationBanner';
 import { AnnouncementPopup } from './components/AnnouncementPopup';
@@ -57,6 +58,7 @@ function App() {
         <Route path="/checkout/success" element={<CheckoutSuccessPage />} />
         <Route path="/terms-and-privacy" element={<TermsAndPrivacyPage />} />
         <Route path="/about-project" element={<ProjectPage />} />
+        <Route path="/builds" element={<BuildsPage />} />
         <Route
           path="/admin/*"
           element={
