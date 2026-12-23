@@ -6,8 +6,8 @@ export interface CustomerBuild {
   id: string;
   car: string;
   title: string;
-  builder: string;
-  country: string;
+  builder?: string;
+  country?: string;
   link?: { label: string; href: string };
   description: string;
   highlights: string[];
@@ -16,6 +16,15 @@ export interface CustomerBuild {
 }
 
 export const CUSTOMER_BUILDS: CustomerBuild[] = [
+  {
+    id: 'super-astute',
+    car: 'Tamiya Super Astute',
+    title: 'Super Astute – Reimagined',
+    description:
+      'A reimagined Tamiya Super Astute with only a sprinkle of Tamiya parts left on the build. Full carbon chassis, a very stealth-y transmission and precision machined aluminum parts by Custom RC Parts where it really matters.',
+    highlights: ['Full carbon chassis', 'Stealth transmission', 'Machined aluminum parts by Custom RC Parts'],
+    photos: 10
+  },
   {
     id: 'dyna-storm-red',
     car: 'Tamiya Dyna Storm',

@@ -46,7 +46,7 @@ function Lightbox({ build, index, onIndex, onClose }: { build: CustomerBuild; in
     >
       <img
         src={buildPhoto(build, index)}
-        alt={`${build.car} by ${build.builder}, photo ${index}`}
+        alt={`${build.car}, photo ${index}`}
         className="max-h-[85vh] max-w-[94vw] object-contain select-none"
       />
       <button onClick={onClose} aria-label="Close" className="absolute top-4 right-4 p-2 rounded-full bg-white/10 text-white hover:bg-white/20">
@@ -78,7 +78,7 @@ function BuildShowcase({ build, flip }: { build: CustomerBuild; flip: boolean })
           className="lg:col-span-3 relative group aspect-square lg:aspect-auto lg:min-h-[28rem] overflow-hidden bg-gray-100 [direction:ltr]"
           aria-label="Open photos"
         >
-          <img src={buildPhoto(build, cover)} alt={`${build.car} by ${build.builder}`} className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+          <img src={buildPhoto(build, cover)} alt={build.car} className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
           <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/60 text-white text-sm">
             <Camera className="w-4 h-4" /> {build.photos} photos
           </span>
@@ -88,8 +88,8 @@ function BuildShowcase({ build, flip }: { build: CustomerBuild; flip: boolean })
           <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">{build.car}</p>
           <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mt-1">{build.title}</h2>
           <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-600">
-            <span className="font-medium text-gray-900">by {build.builder}</span>
-            <span className="inline-flex items-center gap-1"><MapPin className="w-4 h-4" /> {build.country}</span>
+            {build.builder && <span className="font-medium text-gray-900">by {build.builder}</span>}
+            {build.country && <span className="inline-flex items-center gap-1"><MapPin className="w-4 h-4" /> {build.country}</span>}
             {build.link && (
               <a href={build.link.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline">
                 {build.link.label} <ExternalLink className="w-3.5 h-3.5" />
